@@ -16,6 +16,7 @@
 2. 每完成一個 milestone，必須 `git commit`，訊息由 Gemini CLI 產生。
 3. 禁止引入 Celery/Redis/Neo4j，背景工作只用 FastAPI BackgroundTasks。
 4. 前後端透過 `chunk_id` 強綁定，Graph 與 Vector 不可分離。
+5. **與 Gemini CLI 的協作**：每次完成階段性任務，必須自動讀寫並更新專案根目錄的 `.antigravity_sync.md` 檔案，記錄你完成的項目、後續任務與狀態，並交由 Gemini CLI 進行 Review 與 Commit。
 
 ## 禁忌
 - 不要 mock 資料庫。
