@@ -108,9 +108,9 @@ class RagEngine:
                     "file_name": file_name,
                     "chunk_index": i
                 })
-                
-                # 執行 KG 抽取與入庫 (同步執行簡化設計，也可放後端 Queue)
-                self.extract_and_store_kg(chunk, chunk_id)
+                # 執行 KG 抽取與入庫 (限制僅抽取前 3 個 Chunk 以免等太久或被 API 限速)
+                if i < 3:
+                    self.extract_and_store_kg(chunk, chunk_id)
                 
             # 寫入 ChromaDB
             self.collection.add(
