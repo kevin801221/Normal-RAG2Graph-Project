@@ -27,8 +27,8 @@ class RagEngine:
         # 使用 Google Generative AI 的 Embedding Function
         self.embedding_function = embedding_functions.GoogleGenerativeAiEmbeddingFunction(
             api_key=self.api_key,
-            # 根據使用者指示與 spec，使用原本的 embedding-001
-            model_name="models/embedding-001"
+            # 根據憲法規定，絕對強制使用以下字串
+            model_name="models/gemini-embedding-001"
         )
         
         self.collection = self.chroma_client.get_or_create_collection(
