@@ -1,0 +1,15 @@
+description = "觸發與 Antigravity 的協作流程：檢查進度、進行 Code Review 並執行 Git Commit。"
+
+prompt = """
+請根據你內建的 `antigravity-collaboration` 技能，立刻執行以下協作流程：
+
+1. 讀取專案根目錄的 `.antigravity_sync.md` 以確認目前的進度與待辦事項。
+2. 執行 `git status` 與 `git diff HEAD` 檢查 Antigravity 剛剛修改的程式碼。
+3. 根據專案的 `.agents/rules.md` 以及全域的 `GEMINI.md` 規範進行 Code Review。
+4. 若程式碼有問題，請在 `.antigravity_sync.md` 的 **Feedback** 區塊記錄，並告知使用者。
+5. 若程式碼沒問題，請直接產生符合 Conventional Commits 格式的 Git Commit，並執行提交。
+6. 最後，請更新 `.antigravity_sync.md` 中 **Antigravity 的後續任務** 與狀態。
+
+如果有特別的附加指示，請一併參考處理：
+{{args}}
+"""

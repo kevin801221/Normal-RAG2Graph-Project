@@ -167,27 +167,22 @@ Documents tab：
 
 ---
 
-### 📦 Milestone 4｜第一次 Commit（用 Gemini CLI）
+### 📦 Milestone 4｜第一次 Commit 與協作（用 Gemini CLI `/sync`）
 
 **工具**：Gemini CLI + git
+
+在終端機開啟 Gemini CLI，介紹自訂斜線指令 `/sync` 的強大之處。
+這個指令會自動執行 Code Review、讀寫 `.antigravity_sync.md` 並幫你 Git Commit！
+
 ```bash
-# 初始化 repo
-git init && git add .
+# 讓 Gemini CLI 接手 Review 與 Commit
+/sync
 
-# 用 Gemini CLI 產生 commit message
-git diff --cached | gemini -p "你是 git commit 專家。
-根據以下 diff，產生一行繁體中文 conventional commit，
-格式：<type>: <description>，不超過 72 字元。只輸出訊息本體。"
-
-# 貼回去 commit
-git commit -m "feat: 建立最小可用 Vector RAG 平台"
-gh repo create hybrid-graphrag --public --source=. --push
+# 如果你有特殊要求，可以加上參數：
+/sync 請特別注意確認 /chat/query API 的邏輯
 ```
 
-**教學重點**：Gemini CLI = 純文字管線工具。教 alias：
-```bash
-alias gmsg='git diff --cached | gemini -p "產生繁中 conventional commit"'
-```
+**教學重點**：展示 Gemini CLI 的斜線指令 `/sync`（背後是 `antigravity-collaboration` 技能）。教學生如何用它作為兩個 Agent（Antigravity 與 Gemini CLI）之間的橋樑。
 
 ---
 

@@ -219,41 +219,28 @@ npm run dev
 
 ---
 
-## Phase 5｜M4：第一次 Commit（5 分鐘）
+## Phase 5｜M4：第一次 Commit 與雙 Agent 協作（5 分鐘）
 
-### 5-1. 在 Antigravity 終端機或外部終端機
+### 5-1. 使用 Gemini CLI `/sync` 進行 Review 與 Commit
+我們已經配置好 `antigravity-collaboration` 技能和 `/sync` 指令。
+在 Gemini CLI 對話框輸入：
+
 ```bash
-cd /Users/kevinluo/google-agent-ecosystem/Antigravity-work/Normal-RAG2Graph-Project
-
-# 初始化 git
-git init
-
-# 加入所有檔案（.gitignore 已排除 node_modules, .venv 等）
-git add .
-
-# 用 Gemini CLI 產生 commit message
-git diff --cached | gemini -p "你是 git commit 專家。
-根據以下 diff，產生一行繁體中文 conventional commit，
-格式：<type>: <description>，不超過 72 字元。只輸出訊息本體。"
+/sync
 ```
 
-### 5-2. 拿到 message 後 commit
-```bash
-# Gemini 會輸出類似：feat: 建立最小可用 Vector RAG 平台（含前後端）
-# 複製它的輸出，貼進 commit
-git commit -m "feat: 建立最小可用 Vector RAG 平台（含前後端）"
-```
+Gemini CLI 會自動：
+1. 讀取 `.antigravity_sync.md` 確認狀態。
+2. Review Antigravity 剛寫好的程式碼。
+3. 幫你產生 Conventional Commit。
+4. 更新狀態與下一步任務。
 
-### 5-3. 推上 GitHub
+### 5-2. 推上 GitHub (可選)
 ```bash
 gh repo create Normal-RAG2Graph --public --source=. --push
 ```
 
-### 5-4. 設定 alias（往後都用）
-```bash
-# 加到 ~/.zshrc
-alias gmsg='git diff --cached | gemini -p "產生繁中 conventional commit，格式 <type>: <desc>，不超過 72 字元，只輸出訊息"'
-```
+*(往後的 Milestone 只要完成一個段落，都可以直接呼叫 `/sync` 交給 Gemini CLI 接手)*
 
 ---
 
