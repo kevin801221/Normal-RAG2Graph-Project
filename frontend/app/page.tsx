@@ -34,50 +34,12 @@ type RetrievedChunk = {
   id: string;
   source: string;
   score: number;
-  text: string;
+  text_snippet: string;
 };
 
 type UploadState = 'idle' | 'parsing' | 'chunking' | 'vectorizing' | 'completed';
 
-// --- Mock Data ---
-const MOCK_DOCS: Document[] = [
-  { id: '1', name: 'Q3_Financial_Report.pdf', time: '2 hours ago', status: 'Indexed' },
-  { id: '2', name: 'Employee_Handbook_2024.docx', time: '1 day ago', status: 'Indexed' },
-  { id: '3', name: 'Product_Roadmap_v2.txt', time: '3 days ago', status: 'Indexed' },
-];
-
-const MOCK_CHUNKS: RetrievedChunk[] = [
-  {
-    id: 'c1',
-    source: 'Q3_Financial_Report.pdf',
-    score: 0.92,
-    text: 'The company achieved a record-breaking revenue of $45.2 million in Q3, representing a 24% year-over-year growth. This surge was primarily driven by the successful launch of the new enterprise software suite and expanded market reach in the APAC region. Operating margins also improved by 350 basis points due to cost optimization initiatives implemented earlier this year.'
-  },
-  {
-    id: 'c2',
-    source: 'Q3_Financial_Report.pdf',
-    score: 0.85,
-    text: 'Looking ahead to Q4, we anticipate continued momentum with projected revenues between $48M and $51M. However, we remain cautious regarding potential supply chain disruptions and macroeconomic headwinds that could impact our hardware division. Strategic investments in AI research and development will remain a top priority.'
-  },
-  {
-    id: 'c3',
-    source: 'Product_Roadmap_v2.txt',
-    score: 0.78,
-    text: 'Phase 3 of the roadmap focuses entirely on integrating advanced machine learning capabilities into the core platform. The primary objective is to reduce manual data entry by 80% through automated document parsing and intelligent entity extraction. Expected rollout for beta testers is late November.'
-  },
-  {
-    id: 'c4',
-    source: 'Employee_Handbook_2024.docx',
-    score: 0.65,
-    text: 'All employees are eligible for the annual performance bonus, provided they have been with the company for at least six months prior to the end of the fiscal year. Bonuses are calculated based on a combination of individual performance metrics and overall company profitability.'
-  },
-  {
-    id: 'c5',
-    source: 'Q3_Financial_Report.pdf',
-    score: 0.61,
-    text: 'Capital expenditures for the quarter totaled $4.1 million, primarily allocated to upgrading our cloud infrastructure and expanding the European data center. These investments are crucial for supporting our growing user base and ensuring high availability of our services.'
-  }
-];
+const API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
 
 export default function SmartRAG() {
   const [activeTab, setActiveTab] = useState<'chat' | 'documents'>('chat');
@@ -86,69 +48,150 @@ export default function SmartRAG() {
   ]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [documents, setDocuments] = useState<Document[]>(MOCK_DOCS);
+  const [documents, setDocuments] = useState<Document[]>([]);
   const [uploadState, setUploadState] = useState<UploadState>('idle');
   const [retrievedChunks, setRetrievedChunks] = useState<RetrievedChunk[]>([]);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Fetch documents on load
+  const fetchDocuments = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/documents`);
+      const data = await res.json();
+      if (data.documents) {
+        const docs = data.documents.map((d: any) => ({
+          id: d.doc_id,
+          name: d.file_name,
+          time: 'Indexed',
+          status: 'Indexed'
+        }));
+        setDocuments(docs);
+      }
+    } catch (error) {
+      console.error("Failed to fetch documents", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
 
   // Auto-scroll to bottom of chat
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim()) return;
 
-    const newUserMsg: Message = { id: Date.now().toString(), role: 'user', content: input };
+    const queryText = input;
+    const newUserMsg: Message = { id: Date.now().toString(), role: 'user', content: queryText };
     setMessages(prev => [...prev, newUserMsg]);
     setInput('');
     setIsTyping(true);
-    
-    // Simulate RAG retrieval process
     setRetrievedChunks([]); // Clear previous chunks
     
-    setTimeout(() => {
-      // Show retrieved chunks
-      setRetrievedChunks(MOCK_CHUNKS);
+    try {
+      const res = await fetch(`${API_BASE_URL}/chat/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: queryText, mode: 'vector' })
+      });
+      const data = await res.json();
       
-      // Simulate LLM generation delay
-      setTimeout(() => {
-        setIsTyping(false);
-        setMessages(prev => [...prev, { 
-          id: (Date.now() + 1).toString(), 
-          role: 'assistant', 
-          content: 'Based on the Q3 Financial Report, the company achieved a record-breaking revenue of $45.2 million, which is a 24% year-over-year growth. This was driven by the new enterprise software suite and expansion in the APAC region.' 
-        }]);
-      }, 1500);
-    }, 800);
+      setRetrievedChunks(data.retrieved_context || []);
+      
+      setMessages(prev => [...prev, { 
+        id: (Date.now() + 1).toString(), 
+        role: 'assistant', 
+        content: data.answer 
+      }]);
+    } catch (err) {
+      console.error(err);
+      setMessages(prev => [...prev, { 
+        id: (Date.now() + 1).toString(), 
+        role: 'assistant', 
+        content: 'Sorry, I encountered an error while processing your request.' 
+      }]);
+    } finally {
+      setIsTyping(false);
+    }
   };
 
-  const handleUpload = () => {
+  const handleUploadClick = () => {
     if (uploadState !== 'idle') return;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     
     setUploadState('parsing');
-    setTimeout(() => setUploadState('chunking'), 1200);
-    setTimeout(() => setUploadState('vectorizing'), 2400);
-    setTimeout(() => {
-      setUploadState('completed');
-      setDocuments(prev => [{
-        id: Date.now().toString(),
-        name: 'Market_Analysis_2025.pdf',
-        time: 'Just now',
-        status: 'Indexed'
-      }, ...prev]);
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+      const res = await fetch(`${API_BASE_URL}/documents/upload`, {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      const jobId = data.job_id;
       
-      setTimeout(() => setUploadState('idle'), 2000);
-    }, 3600);
+      // Polling the status
+      const pollId = setInterval(async () => {
+        try {
+          const statusRes = await fetch(`${API_BASE_URL}/documents/status/${jobId}`);
+          const statusData = await statusRes.json();
+          
+          if (statusData.status === 'completed') {
+            clearInterval(pollId);
+            setUploadState('completed');
+            fetchDocuments();
+            setTimeout(() => {
+              setUploadState('idle');
+              if (fileInputRef.current) fileInputRef.current.value = '';
+            }, 2000);
+          } else if (statusData.status === 'failed') {
+            clearInterval(pollId);
+            setUploadState('idle');
+            alert(`Upload failed: ${statusData.error}`);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+          } else {
+            // cycle parsing states for visual effect while processing
+            setUploadState((prev) => 
+               prev === 'parsing' ? 'chunking' : 
+               prev === 'chunking' ? 'vectorizing' : 'parsing'
+            );
+          }
+        } catch (err) {
+          clearInterval(pollId);
+          setUploadState('idle');
+        }
+      }, 1000);
+
+    } catch (err) {
+      console.error(err);
+      setUploadState('idle');
+      alert('Network error while uploading');
+    }
   };
 
-  const handleDeleteDoc = (id: string) => {
-    setDocuments(prev => prev.filter(doc => doc.id !== id));
+  const handleDeleteDoc = async (id: string) => {
+    try {
+      await fetch(`${API_BASE_URL}/documents/${id}`, { method: 'DELETE' });
+      setDocuments(prev => prev.filter(doc => doc.id !== id));
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const truncateText = (text: string, maxLength: number) => {
+    if (!text) return '';
     if (text.length <= maxLength) return text;
     return text.slice(0, maxLength) + '...';
   };
@@ -156,6 +199,15 @@ export default function SmartRAG() {
   return (
     <div className="flex h-screen w-full bg-slate-950 text-slate-50 font-sans overflow-hidden selection:bg-indigo-500/30">
       
+      {/* File Input */}
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleFileChange} 
+        className="hidden" 
+        accept=".pdf,.txt,.docx"
+      />
+
       {/* LEFT PANEL: Fixed 450px */}
       <div className="w-[450px] flex-shrink-0 flex flex-col border-r border-slate-700/50 bg-slate-900/50 backdrop-blur-xl z-10">
         
@@ -268,7 +320,7 @@ export default function SmartRAG() {
               
               {/* Upload Button */}
               <button 
-                onClick={handleUpload}
+                onClick={handleUploadClick}
                 disabled={uploadState !== 'idle'}
                 className="w-full group relative overflow-hidden rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 p-[1px] transition-all hover:shadow-[0_0_20px_rgba(99,102,241,0.3)] disabled:opacity-70 disabled:cursor-not-allowed"
               >
@@ -301,7 +353,7 @@ export default function SmartRAG() {
                       { id: 'parsing', label: 'Parsing text content' },
                       { id: 'chunking', label: 'Chunking document' },
                       { id: 'vectorizing', label: 'Generating embeddings' }
-                    ].map((step, idx) => {
+                    ].map((step) => {
                       const states = ['idle', 'parsing', 'chunking', 'vectorizing', 'completed'];
                       const currentIndex = states.indexOf(uploadState);
                       const stepIndex = states.indexOf(step.id);
@@ -441,7 +493,7 @@ export default function SmartRAG() {
                     <div className="relative">
                       <ChevronRight className="absolute -left-5 top-1 w-3 h-3 text-slate-600" />
                       <p className="text-slate-300 text-sm leading-relaxed font-light tracking-wide">
-                        &quot;{truncateText(chunk.text, 200)}&quot;
+                        &quot;{truncateText(chunk.text_snippet, 200)}&quot;
                       </p>
                     </div>
                   </div>
