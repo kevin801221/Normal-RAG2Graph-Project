@@ -147,6 +147,27 @@ class RagEngine:
         self.collection.delete(where={"doc_id": doc_id})
         logger.info(f"已刪除文件及對應圖譜: doc_id {doc_id}")
 
+    def get_chunks_by_ids(self, chunk_ids: List[str]) -> List[Dict[str, Any]]:
+        """透過 ID 清單從 ChromaDB 抓取原始片段內容"""
+        if not chunk_ids:
+            return []
+        
+        results = self.collection.get(
+            ids=chunk_ids,
+            include=["documents", "metadatas"]
+        )
+        
+        retrieved = []
+        if results["documents"]:
+            for idx, doc in enumerate(results["documents"]):
+                meta = results["metadatas"][idx]
+                retrieved.append({
+                    "id": results["ids"][idx],
+                    "source": meta.get("file_name", "Unknown"),
+                    "text_snippet": doc
+                })
+        return retrieved
+
     def query(self, user_query: str, mode: str = "vector") -> Dict[str, Any]:
         """檢索與問答"""
         try:

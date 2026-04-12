@@ -131,3 +131,10 @@ async def chat_query(request: QueryRequest):
 async def get_graph():
     """回傳所有知識圖譜的 Nodes 和 Links供前端 Force Graph 渲染"""
     return graph_db.get_graph_data()
+
+@app.get("/api/v1/graph/node/{node_id}/chunks")
+async def get_node_chunks(node_id: str):
+    """回傳與特定節點相關的所有原始原文片段"""
+    chunk_ids = graph_db.get_chunk_ids_by_node(node_id)
+    chunks = rag_engine.get_chunks_by_ids(chunk_ids)
+    return {"chunks": chunks}

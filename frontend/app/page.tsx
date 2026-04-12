@@ -57,9 +57,34 @@ export default function SmartRAG() {
   const [retrievedChunks, setRetrievedChunks] = useState<RetrievedChunk[]>([]);
   const [rightPanelMode, setRightPanelMode] = useState<'vector' | 'hybrid'>('vector');
   const [highlightedNodes, setHighlightedNodes] = useState<string[]>([]);
+  const [selectedNode, setSelectedNode] = useState<any>(null);
+  const [nodeGrounding, setNodeGrounding] = useState<any[]>([]);
+  const [isLoadingGrounding, setIsLoadingGrounding] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Handle node click from GraphView
+  const handleNodeClick = async (node: any) => {
+    setSelectedNode(node);
+    setActiveTab('documents'); // Switch to documents tab area to show grounding
+    setIsLoadingGrounding(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/graph/node/${node.id}/chunks`);
+      const data = await res.json();
+      setNodeGrounding(data.chunks || []);
+    } catch (err) {
+      console.error("Failed to fetch grounding", err);
+    } finally {
+      setIsLoadingGrounding(false);
+    }
+  };
+
+  const handleChatAboutConcept = (concept: string) => {
+    setInput(`Tell me more about ${concept}`);
+    setActiveTab('chat');
+    setSelectedNode(null);
+  };
 
   // Fetch documents on load
   const fetchDocuments = async () => {
@@ -321,111 +346,175 @@ export default function SmartRAG() {
             </div>
           )}
 
-          {/* --- DOCUMENTS TAB --- */}
+          {/* --- DOCUMENTS TAB / GROUNDING SIDEBAR --- */}
           {activeTab === 'documents' && (
-            <div className="absolute inset-0 flex flex-col overflow-y-auto p-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full">
-              
-              {/* Upload Button */}
-              <button 
-                onClick={handleUploadClick}
-                disabled={uploadState !== 'idle'}
-                className="w-full group relative overflow-hidden rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 p-[1px] transition-all hover:shadow-[0_0_20px_rgba(99,102,241,0.3)] disabled:opacity-70 disabled:cursor-not-allowed"
-              >
-                <div className="flex items-center justify-center gap-3 bg-slate-900/40 backdrop-blur-sm py-4 rounded-xl group-hover:bg-slate-900/20 transition-colors">
-                  <Upload className="w-5 h-5 text-white" />
-                  <span className="font-medium text-white tracking-wide">Upload New Document</span>
-                </div>
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
-              </button>
-              <p className="text-center text-xs text-slate-500 mt-3 mb-8">Supported formats: .pdf, .docx, .txt</p>
-
-              {/* Processing State Card */}
-              {uploadState !== 'idle' && (
-                <div className="mb-8 bg-slate-800/60 border border-indigo-500/30 rounded-xl p-5 shadow-[0_0_15px_rgba(99,102,241,0.1)] backdrop-blur-md">
-                  <div className="flex items-center gap-4 mb-4">
-                    {uploadState === 'completed' ? (
-                      <CheckCircle2 className="w-6 h-6 text-emerald-400" />
-                    ) : (
-                      <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
-                    )}
-                    <div>
-                      <h3 className="text-sm font-medium text-slate-200">Processing Document</h3>
-                      <p className="text-xs text-slate-400">Extracting and indexing contents...</p>
+            <div className="absolute inset-0 flex flex-col overflow-hidden bg-slate-900/30">
+              {selectedNode ? (
+                /* Grounding Sidebar View */
+                <div className="flex-1 flex flex-col animate-in slide-in-from-left duration-300">
+                  <div className="p-6 border-b border-slate-700/50 bg-slate-800/40">
+                    <button 
+                      onClick={() => setSelectedNode(null)}
+                      className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 mb-4 transition-colors"
+                    >
+                      <ChevronRight className="w-3 h-3 rotate-180" />
+                      Back to Documents
+                    </button>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h2 className="text-2xl font-bold text-slate-100">{selectedNode.name}</h2>
+                        <span className="inline-block mt-2 px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-medium uppercase tracking-wider">
+                          {selectedNode.type || 'Entity'}
+                        </span>
+                      </div>
+                      <button 
+                        onClick={() => handleChatAboutConcept(selectedNode.name)}
+                        className="p-2.5 bg-indigo-500 hover:bg-indigo-400 text-white rounded-xl transition-all shadow-lg shadow-indigo-500/20"
+                        title="Chat about this"
+                      >
+                        <MessageSquare className="w-5 h-5" />
+                      </button>
                     </div>
                   </div>
-                  
-                  {/* Progress Steps */}
-                  <div className="space-y-3 pl-2">
-                    {[
-                      { id: 'parsing', label: 'Parsing text content' },
-                      { id: 'chunking', label: 'Chunking document' },
-                      { id: 'vectorizing', label: 'Generating embeddings' }
-                    ].map((step) => {
-                      const states = ['idle', 'parsing', 'chunking', 'vectorizing', 'completed'];
-                      const currentIndex = states.indexOf(uploadState);
-                      const stepIndex = states.indexOf(step.id);
-                      
-                      let statusColor = 'text-slate-600';
-                      let icon = <div className="w-1.5 h-1.5 rounded-full bg-slate-600" />;
-                      
-                      if (currentIndex > stepIndex) {
-                        statusColor = 'text-emerald-400';
-                        icon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />;
-                      } else if (currentIndex === stepIndex) {
-                        statusColor = 'text-indigo-400';
-                        icon = <Loader2 className="w-3.5 h-3.5 text-indigo-400 animate-spin" />;
-                      }
 
-                      return (
-                        <div key={step.id} className={`flex items-center gap-3 text-xs ${statusColor} transition-colors duration-300`}>
-                          <div className="w-4 flex justify-center">{icon}</div>
-                          <span>{step.label}</span>
+                  <div className="flex-1 overflow-y-auto p-6 space-y-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full">
+                    <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Supporting Chunks</h3>
+                    
+                    {isLoadingGrounding ? (
+                      <div className="flex flex-col items-center justify-center py-10 gap-3 text-slate-500">
+                        <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
+                        <span className="text-xs">Fetching evidence...</span>
+                      </div>
+                    ) : nodeGrounding.length > 0 ? (
+                      nodeGrounding.map((chunk, idx) => (
+                        <div key={idx} className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-medium text-slate-400 flex items-center gap-1">
+                              <File className="w-3 h-3" />
+                              {chunk.source}
+                            </span>
+                            <div className="w-20 h-1 bg-slate-950 rounded-full overflow-hidden">
+                              <div className="h-full bg-indigo-500 w-[75%]" /> {/* Mock salience for UI */}
+                            </div>
+                          </div>
+                          <p className="text-xs leading-relaxed text-slate-300 italic">
+                            &quot;{chunk.text_snippet}&quot;
+                          </p>
                         </div>
-                      );
-                    })}
+                      ))
+                    ) : (
+                      <div className="text-center py-10 text-slate-600 text-xs italic">
+                        No direct evidence chunks found for this entity.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                /* Normal Documents View */
+                <div className="flex-1 overflow-y-auto p-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full">
+                  {/* Upload Button */}
+                  <button 
+                    onClick={handleUploadClick}
+                    disabled={uploadState !== 'idle'}
+                    className="w-full group relative overflow-hidden rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 p-[1px] transition-all hover:shadow-[0_0_20px_rgba(99,102,241,0.3)] disabled:opacity-70 disabled:cursor-not-allowed"
+                  >
+                    <div className="flex items-center justify-center gap-3 bg-slate-900/40 backdrop-blur-sm py-4 rounded-xl group-hover:bg-slate-900/20 transition-colors">
+                      <Upload className="w-5 h-5 text-white" />
+                      <span className="font-medium text-white tracking-wide">Upload New Document</span>
+                    </div>
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
+                  </button>
+                  <p className="text-center text-xs text-slate-500 mt-3 mb-8">Supported formats: .pdf, .docx, .txt</p>
+
+                  {/* Processing State Card */}
+                  {uploadState !== 'idle' && (
+                    <div className="mb-8 bg-slate-800/60 border border-indigo-500/30 rounded-xl p-5 shadow-[0_0_15px_rgba(99,102,241,0.1)] backdrop-blur-md">
+                      <div className="flex items-center gap-4 mb-4">
+                        {uploadState === 'completed' ? (
+                          <CheckCircle2 className="w-6 h-6 text-emerald-400" />
+                        ) : (
+                          <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
+                        )}
+                        <div>
+                          <h3 className="text-sm font-medium text-slate-200">Processing Document</h3>
+                          <p className="text-xs text-slate-400">Extracting and indexing contents...</p>
+                        </div>
+                      </div>
+                      
+                      {/* Progress Steps */}
+                      <div className="space-y-3 pl-2">
+                        {[
+                          { id: 'parsing', label: 'Parsing text content' },
+                          { id: 'chunking', label: 'Chunking document' },
+                          { id: 'vectorizing', label: 'Generating embeddings' }
+                        ].map((step) => {
+                          const states = ['idle', 'parsing', 'chunking', 'vectorizing', 'completed'];
+                          const currentIndex = states.indexOf(uploadState);
+                          const stepIndex = states.indexOf(step.id);
+                          
+                          let statusColor = 'text-slate-600';
+                          let icon = <div className="w-1.5 h-1.5 rounded-full bg-slate-600" />;
+                          
+                          if (currentIndex > stepIndex) {
+                            statusColor = 'text-emerald-400';
+                            icon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />;
+                          } else if (currentIndex === stepIndex) {
+                            statusColor = 'text-indigo-400';
+                            icon = <Loader2 className="w-3.5 h-3.5 text-indigo-400 animate-spin" />;
+                          }
+
+                          return (
+                            <div key={step.id} className={`flex items-center gap-3 text-xs ${statusColor} transition-colors duration-300`}>
+                              <div className="w-4 flex justify-center">{icon}</div>
+                              <span>{step.label}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Document List */}
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">Indexed Documents</h3>
+                    {documents.map((doc) => (
+                      <div 
+                        key={doc.id} 
+                        className="group flex items-center justify-between p-4 rounded-xl bg-slate-800/40 border border-slate-700/50 hover:bg-slate-800/80 hover:border-slate-600 transition-all cursor-default"
+                      >
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div className="p-2 bg-slate-900 rounded-lg text-indigo-400 group-hover:text-indigo-300 group-hover:scale-110 transition-all">
+                            <File className="w-4 h-4" />
+                          </div>
+                          <div className="overflow-hidden">
+                            <h4 className="text-sm font-medium text-slate-200 truncate">{doc.name}</h4>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-[10px] text-slate-500">{doc.time}</span>
+                              <span className="w-1 h-1 rounded-full bg-slate-700" />
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                {doc.status}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <button 
+                          onClick={() => handleDeleteDoc(doc.id)}
+                          className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
+                          title="Delete document"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                    
+                    {documents.length === 0 && (
+                      <div className="text-center py-10 text-slate-500 text-sm border border-dashed border-slate-700/50 rounded-xl">
+                        No documents indexed yet.
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
-
-              {/* Document List */}
-              <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">Indexed Documents</h3>
-                {documents.map((doc) => (
-                  <div 
-                    key={doc.id} 
-                    className="group flex items-center justify-between p-4 rounded-xl bg-slate-800/40 border border-slate-700/50 hover:bg-slate-800/80 hover:border-slate-600 transition-all cursor-default"
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      <div className="p-2 bg-slate-900 rounded-lg text-indigo-400 group-hover:text-indigo-300 group-hover:scale-110 transition-all">
-                        <File className="w-4 h-4" />
-                      </div>
-                      <div className="overflow-hidden">
-                        <h4 className="text-sm font-medium text-slate-200 truncate">{doc.name}</h4>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] text-slate-500">{doc.time}</span>
-                          <span className="w-1 h-1 rounded-full bg-slate-700" />
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            {doc.status}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <button 
-                      onClick={() => handleDeleteDoc(doc.id)}
-                      className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
-                      title="Delete document"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-                
-                {documents.length === 0 && (
-                  <div className="text-center py-10 text-slate-500 text-sm border border-dashed border-slate-700/50 rounded-xl">
-                    No documents indexed yet.
-                  </div>
-                )}
-              </div>
             </div>
           )}
         </div>
@@ -530,7 +619,7 @@ export default function SmartRAG() {
         </div>
         ) : (
           <div className="flex-1 w-full h-full z-10">
-            <GraphView highlightedNodes={highlightedNodes} />
+            <GraphView highlightedNodes={highlightedNodes} onNodeClick={handleNodeClick} />
           </div>
         )}
       </div>

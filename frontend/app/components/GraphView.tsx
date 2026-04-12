@@ -8,7 +8,13 @@ type GraphData = {
   links: any[];
 };
 
-export default function GraphView({ highlightedNodes }: { highlightedNodes: string[] }) {
+export default function GraphView({ 
+  highlightedNodes, 
+  onNodeClick 
+}: { 
+  highlightedNodes: string[],
+  onNodeClick?: (node: any) => void
+}) {
   const [data, setData] = useState<GraphData>({ nodes: [], links: [] });
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const fgRef = useRef<any>();
@@ -41,6 +47,7 @@ export default function GraphView({ highlightedNodes }: { highlightedNodes: stri
             height={dimensions.height}
             graphData={data}
             nodeLabel="name"
+            onNodeClick={(node) => onNodeClick && onNodeClick(node)}
             nodeColor={(node: any) => highlightedNodes.includes(node.id) ? '#ffd700' : '#818cf8'}
             nodeCanvasObject={(node: any, ctx, globalScale) => {
                 const label = node.name;

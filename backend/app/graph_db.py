@@ -104,12 +104,24 @@ class GraphDB:
         links_rows = cursor.fetchall()
         conn.close()
         
-        nodes = [{"id": row[0], "name": row[0], "val": 1} for row in nodes_rows]
+        nodes = [{"id": row[0], "name": row[0], "type": row[1], "val": 1} for row in nodes_rows]
         links = [{"source": row[0], "target": row[1], "name": row[2]} for row in links_rows]
         
         return {
             "nodes": nodes,
             "links": links
         }
+
+    def get_chunk_ids_by_node(self, node_name: str) -> List[str]:
+        """找出所有與該節點名稱相關的 chunk_id"""
+        conn = self._get_conn()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT DISTINCT chunk_id FROM relations WHERE source_name = ? OR target_name = ?",
+            (node_name, node_name)
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return [row[0] for row in rows]
 
 graph_db = GraphDB()
