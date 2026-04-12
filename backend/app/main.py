@@ -138,3 +138,12 @@ async def get_node_chunks(node_id: str):
     chunk_ids = graph_db.get_chunk_ids_by_node(node_id)
     chunks = rag_engine.get_chunks_by_ids(chunk_ids)
     return {"chunks": chunks}
+
+@app.post("/api/v1/graph/reset")
+async def reset_graph():
+    """全面重置知識庫"""
+    try:
+        rag_engine.reset_all()
+        return {"status": "success", "message": "知識庫已成功重置"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

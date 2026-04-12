@@ -168,6 +168,15 @@ class RagEngine:
                 })
         return retrieved
 
+    def reset_all(self) -> None:
+        """重置整個系統：清空 Chroma 與 SQLite"""
+        # 1. 清空 Chroma 集合內容
+        self.collection.delete(where={})
+        
+        # 2. 清空 SQLite
+        graph_db.reset_db()
+        logger.info("系統已全面重置。")
+
     def query(self, user_query: str, mode: str = "vector") -> Dict[str, Any]:
         """檢索與問答"""
         try:

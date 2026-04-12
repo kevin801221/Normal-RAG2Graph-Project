@@ -80,6 +80,26 @@ export default function SmartRAG() {
     }
   };
 
+  const handleResetGraph = async () => {
+    if (!confirm("Are you sure you want to clear the entire knowledge base? This will delete all documents and the graph.")) return;
+    
+    try {
+      const res = await fetch(`${API_BASE_URL}/graph/reset`, { method: 'POST' });
+      if (res.ok) {
+        setDocuments([]);
+        setRetrievedChunks([]);
+        setHighlightedNodes([]);
+        setSelectedNode(null);
+        alert("Knowledge base reset successfully.");
+        // Force refresh graph by window reload or state change if needed
+        window.location.reload();
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Failed to reset graph.");
+    }
+  };
+
   const handleChatAboutConcept = (concept: string) => {
     setInput(`Tell me more about ${concept}`);
     setActiveTab('chat');
@@ -553,6 +573,16 @@ export default function SmartRAG() {
             <span className="text-xs font-medium text-yellow-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800 shadow-[0_0_10px_rgba(250,204,21,0.2)]">
               {highlightedNodes.length} linked nodes
             </span>
+          )}
+          {rightPanelMode === 'hybrid' && (
+            <button 
+              onClick={handleResetGraph}
+              className="ml-4 p-2 text-slate-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-all flex items-center gap-2 text-xs font-medium"
+              title="Clear all data"
+            >
+              <Trash2 className="w-4 h-4" />
+              Reset Graph
+            </button>
           )}
         </div>
 

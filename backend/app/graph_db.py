@@ -124,4 +124,14 @@ class GraphDB:
         conn.close()
         return [row[0] for row in rows]
 
+    def reset_db(self):
+        """完全清空圖譜資料表"""
+        conn = self._get_conn()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM relations")
+        cursor.execute("DELETE FROM entities")
+        conn.commit()
+        conn.close()
+        logger.info("已清空 SQLite 圖譜資料庫")
+
 graph_db = GraphDB()
