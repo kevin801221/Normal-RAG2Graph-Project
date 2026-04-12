@@ -7,7 +7,7 @@
 ## 技術棧（鎖死）
 - Backend: Python 3.10+、FastAPI、uv 管理依賴（禁用 pip/poetry）。
 - Vector: ChromaDB（本地 persistent）。
-- LLM: Google Gemini（`gemini-2.5-flash` + `gemini-embedding-001`）。
+- LLM: Google Gemini（生成：`gemini-2.5-flash`。向量 Embedding **極度強制寫死：`"models/gemini-embedding-001"`**，任何 AI Agent 絕對禁止私自替換成 text-embedding-004 等！）。
 - Frontend: Next.js App Router + TypeScript + TailwindCSS。
 - 圖譜視覺化: `react-force-graph-2d`。
 

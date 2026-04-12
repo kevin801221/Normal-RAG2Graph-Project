@@ -13,8 +13,12 @@ import {
   Loader2,
   CheckCircle2,
   File,
-  ChevronRight
+  ChevronRight,
+  Network
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
+
+const GraphView = dynamic(() => import('./components/GraphView'), { ssr: false });
 
 // --- Types ---
 type Message = {
@@ -51,6 +55,8 @@ export default function SmartRAG() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [uploadState, setUploadState] = useState<UploadState>('idle');
   const [retrievedChunks, setRetrievedChunks] = useState<RetrievedChunk[]>([]);
+  const [rightPanelMode, setRightPanelMode] = useState<'vector' | 'hybrid'>('vector');
+  const [highlightedNodes, setHighlightedNodes] = useState<string[]>([]);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -98,11 +104,12 @@ export default function SmartRAG() {
       const res = await fetch(`${API_BASE_URL}/chat/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: queryText, mode: 'vector' })
+        body: JSON.stringify({ query: queryText, mode: rightPanelMode })
       });
       const data = await res.json();
       
       setRetrievedChunks(data.retrieved_context || []);
+      setHighlightedNodes(data.highlighted_node_ids || []);
       
       setMessages(prev => [...prev, { 
         id: (Date.now() + 1).toString(), 
@@ -431,21 +438,40 @@ export default function SmartRAG() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-indigo-500/5 blur-[120px] rounded-full pointer-events-none" />
 
         <div className="p-6 border-b border-slate-800/50 bg-slate-950/80 backdrop-blur-md z-10 flex items-center justify-between">
-          <h2 className="text-lg font-medium text-slate-200 flex items-center gap-2">
-            <Search className="w-5 h-5 text-indigo-400" />
-            Retrieved Context
-          </h2>
-          {retrievedChunks.length > 0 && (
+          <div className="flex gap-4 items-center">
+            <button 
+              onClick={() => setRightPanelMode('vector')} 
+              className={`text-lg font-medium flex items-center gap-2 transition-colors ${rightPanelMode === 'vector' ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              <Search className="w-5 h-5" />
+              Retrieved Context
+            </button>
+            <div className="w-px h-6 bg-slate-800"></div>
+            <button 
+              onClick={() => setRightPanelMode('hybrid')} 
+              className={`text-lg font-medium flex items-center gap-2 transition-colors ${rightPanelMode === 'hybrid' ? 'text-indigo-400' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              <Network className="w-5 h-5" />
+              Knowledge Graph
+            </button>
+          </div>
+          {rightPanelMode === 'vector' && retrievedChunks.length > 0 && (
             <span className="text-xs font-medium text-slate-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800">
               Top {retrievedChunks.length} chunks
             </span>
           )}
+          {rightPanelMode === 'hybrid' && highlightedNodes.length > 0 && (
+            <span className="text-xs font-medium text-yellow-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800 shadow-[0_0_10px_rgba(250,204,21,0.2)]">
+              {highlightedNodes.length} linked nodes
+            </span>
+          )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-8 z-10 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-slate-800 [&::-webkit-scrollbar-thumb]:rounded-full">
-          
-          {/* Empty State */}
-          {retrievedChunks.length === 0 ? (
+        {rightPanelMode === 'vector' ? (
+          <div className="flex-1 overflow-y-auto p-8 z-10 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-slate-800 [&::-webkit-scrollbar-thumb]:rounded-full">
+            
+            {/* Empty State */}
+            {retrievedChunks.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-500 animate-in fade-in duration-700">
               <div className="w-20 h-20 mb-6 rounded-2xl bg-slate-900/50 border border-slate-800 flex items-center justify-center shadow-inner">
                 <FileText className="w-8 h-8 text-slate-600" />
@@ -502,6 +528,11 @@ export default function SmartRAG() {
             </div>
           )}
         </div>
+        ) : (
+          <div className="flex-1 w-full h-full z-10">
+            <GraphView highlightedNodes={highlightedNodes} />
+          </div>
+        )}
       </div>
       
     </div>

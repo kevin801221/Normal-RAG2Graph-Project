@@ -5,7 +5,7 @@
 - **Backend (後端)**： Python 3.10+, FastAPI。依賴管理工具強制使用 `uv`（禁止 pip/poetry）。
 - **Frontend (前端)**： Next.js (App Router) + TypeScript + TailwindCSS。
 - **Vector Database (向量庫)**： ChromaDB (使用本地 persistent 模式)。
-- **LLM / Embedding (語言模型)**： Google Gemini API (`gemini-2.5-flash` 負責生成 / 知識提取，`gemini-embedding-001` 負責向量化)。
+- **LLM / Embedding (語言模型)**： Google Gemini API。生成強制使用 `gemini-2.5-flash`，向量化**絕對強制使用** `"models/gemini-embedding-001"` (不可擅自替換為其他字串，這是專案鐵律)。
 - **Graph Visualization (圖譜視覺化)**： 未來擴展強制使用 `react-force-graph-2d`。
 
 ## 2. 系統資料流 (Data Flow)
