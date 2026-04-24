@@ -25,6 +25,7 @@ type Message = {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  references?: string[];
 };
 
 type Document = {
@@ -63,6 +64,36 @@ export default function SmartRAG() {
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 把 answer 文字依 references 陣列切成「純文字 / 可點實體 span」交錯清單
+  const renderAnswerWithReferences = (content: string, references?: string[]) => {
+    if (!references || references.length === 0) return content;
+    const sorted = [...references].sort((a, b) => b.length - a.length);
+    const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`(${sorted.map(escape).join('|')})`, 'gi');
+    const parts = content.split(pattern);
+    return parts.map((part, idx) => {
+      const matched = sorted.find((name) => name.toLowerCase() === part.toLowerCase());
+      if (matched) {
+        return (
+          <span
+            key={idx}
+            className="bg-indigo-500/20 text-indigo-200 px-1 py-0.5 rounded cursor-pointer hover:bg-indigo-500/40 transition-colors underline decoration-dotted underline-offset-2"
+            onClick={() => handleReferenceClick(matched)}
+            title={`點擊在 Graph 高亮：${matched}`}
+          >
+            {part}
+          </span>
+        );
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+  };
+
+  // 點擊 chat 中的實體 → 在 Graph 聚焦該節點 + 抓 grounding
+  const handleReferenceClick = async (entityName: string) => {
+    await handleNodeClick({ id: entityName, name: entityName, type: 'Unknown' });
+  };
 
   // Handle node click from GraphView
   const handleNodeClick = async (node: any) => {
@@ -155,11 +186,12 @@ export default function SmartRAG() {
       
       setRetrievedChunks(data.retrieved_context || []);
       setHighlightedNodes(data.highlighted_node_ids || []);
-      
-      setMessages(prev => [...prev, { 
-        id: (Date.now() + 1).toString(), 
-        role: 'assistant', 
-        content: data.answer 
+
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: data.answer,
+        references: data.referenced_node_ids || [],
       }]);
     } catch (err) {
       console.error(err);
@@ -326,7 +358,9 @@ export default function SmartRAG() {
                           : 'bg-slate-800/80 backdrop-blur-sm border border-slate-700/50 text-slate-200 rounded-2xl rounded-tl-sm'
                       }`}
                     >
-                      {msg.content}
+                      {msg.role === 'assistant'
+                        ? <div className="whitespace-pre-wrap">{renderAnswerWithReferences(msg.content, msg.references)}</div>
+                        : msg.content}
                     </div>
                   </div>
                 ))}
@@ -649,7 +683,11 @@ export default function SmartRAG() {
         </div>
         ) : (
           <div className="flex-1 w-full h-full z-10">
-            <GraphView highlightedNodes={highlightedNodes} onNodeClick={handleNodeClick} />
+            <GraphView
+              highlightedNodes={highlightedNodes}
+              onNodeClick={handleNodeClick}
+              focusedNodeId={selectedNode?.id}
+            />
           </div>
         )}
       </div>
