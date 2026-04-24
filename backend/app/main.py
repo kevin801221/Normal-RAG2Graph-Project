@@ -7,7 +7,7 @@ from fastapi import FastAPI, UploadFile, File, BackgroundTasks, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from .rag_engine import rag_engine
+from .semantic_rag_engine import semantic_rag_engine as rag_engine
 from .graph_db import graph_db
 
 app = FastAPI(title="Normal RAG2Graph Backend", version="0.1.0")
@@ -34,6 +34,7 @@ class ChatResponse(BaseModel):
     answer: str
     retrieved_context: list
     highlighted_node_ids: list
+    referenced_node_ids: list = []
 
 def process_file_background(job_id: str, doc_id: str, file_path: str, file_name: str):
     """
@@ -124,7 +125,8 @@ async def chat_query(request: QueryRequest):
     return ChatResponse(
         answer=result["answer"],
         retrieved_context=result["retrieved_context"],
-        highlighted_node_ids=result["highlighted_node_ids"]
+        highlighted_node_ids=result["highlighted_node_ids"],
+        referenced_node_ids=result.get("referenced_node_ids", []),
     )
 
 @app.get("/api/v1/graph")

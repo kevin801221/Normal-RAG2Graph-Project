@@ -124,6 +124,15 @@ class GraphDB:
         conn.close()
         return [row[0] for row in rows]
 
+    def get_all_entity_names(self) -> List[str]:
+        """取得所有 entity 名稱，供 chat 反查字串比對。"""
+        conn = self._get_conn()
+        cursor = conn.cursor()
+        cursor.execute("SELECT name FROM entities")
+        rows = cursor.fetchall()
+        conn.close()
+        return [row[0] for row in rows if row[0]]
+
     def reset_db(self):
         """完全清空圖譜資料表"""
         conn = self._get_conn()
