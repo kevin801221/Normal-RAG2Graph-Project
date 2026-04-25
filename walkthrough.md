@@ -40,6 +40,71 @@ antigravity .
 ```
 應該回答：FastAPI + uv、ChromaDB、Gemini（embedding 嚴格 `models/gemini-embedding-001`）、Next.js + Tailwind...。
 
+### 0-4. 理解 `.agents/skills/` 的運作機制（**重要！這是本專案的核心**）
+
+打開 `.agents/skills/` 目錄，你會看到 5 個檔案。**它們是讓 Antigravity + Gemini CLI 不會「失憶」的關鍵基礎設施**。
+
+#### 兩種角色
+
+**🤖 給 Antigravity 的「實作肌肉記憶」（4 個 .md）**
+
+| Skill | 觸發關鍵字 | 給 Antigravity 的指引 |
+|---|---|---|
+| `fastapi-uv-setup.md` | 「建立後端」「setup backend」「uv init」 | uv 初始化、依賴清單、`app/` 結構、強制禁 `pip` |
+| `rag-pipeline.md` | 「建立 RAG」「vectorize」「chunk 文件」 | parse → chunk → embed → Chroma 完整流程、metadata 必含 chunk_id |
+| `graph-extraction.md` | 「GraphRAG」「knowledge graph」「entity extraction」 | 完整 SQLite schema（5 張表）、entity 萃取 prompt、CASCADE 刪除 |
+| `force-graph-ui.md` | 「前端圖譜」「highlight node」「graph visualization」 | Next.js + react-force-graph-2d 雙面板、節點高亮流程 |
+
+**👥 給 Gemini CLI 的「協作協議」（1 個包）**
+
+| 檔案 | 用途 |
+|---|---|
+| `antigravity-collaboration.skill` + `antigravity-collaboration/` | 已透過 `gemini skills install ... --scope user` 全域安裝。觸發於 `/sync` 指令，會讀 `.antigravity_sync.md` → review code → commit → 更新狀態 |
+
+#### 觸發機制（不需要手動 `/skill xxx`）
+
+每個 skill 開頭的 YAML frontmatter 有 `description: 觸發於「XX」「YY」`。Antigravity 會在你對話時**自動判斷**是否載入該 skill。
+
+範例：你在 Agent panel 打「幫我建立 RAG 後端」，Antigravity 會：
+1. 比對「建 RAG」「後端」這些關鍵字
+2. **自動載入** `fastapi-uv-setup.md` + `rag-pipeline.md`
+3. 把裡面的「強制」「步驟」「程式範例」當成寫 code 的剛性規則
+
+**所以你不用每次重新交代「記得用 uv」「記得 chunk_id 不要漏」**——這些都已經在 skill 裡。
+
+#### 完整流程示意
+
+```
+        你在 Agent panel 打 prompt
+                  ↓
+        Antigravity 比對關鍵字
+                  ↓
+   ┌─────────────────────────────────┐
+   │ 自動載入相關的 .agents/skills/*.md │
+   │  → 知道用 uv 不能用 pip           │
+   │  → 知道 chunk_id 不能漏           │
+   │  → 知道 entity group 限 5 種      │
+   └─────────────────────────────────┘
+                  ↓
+       Antigravity 寫 code + 更新 .antigravity_sync.md
+                  ↓
+        你開 Gemini CLI 終端打 /sync
+                  ↓
+   ┌─────────────────────────────────┐
+   │ Gemini CLI 套用 antigravity-     │
+   │ collaboration skill              │
+   │  → review 改動 + commit + 更新狀態 │
+   └─────────────────────────────────┘
+```
+
+#### 自己驗證一下
+
+在 Agent panel 問：
+```
+你看到 .agents/skills/ 裡有哪些 skill？簡述每個的用途。
+```
+Antigravity 應該能列出 4 個 skill 的名字 + 觸發時機。如果它說「沒看到 skill」，請輸入「**重新讀取 .agents/ 目錄**」。
+
 ---
 
 # Stage 1｜普通 RAG（90 分鐘）
