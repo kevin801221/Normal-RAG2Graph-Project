@@ -1,68 +1,97 @@
-LLM Wiki
+# LLM Wiki
 
-A pattern for building personal knowledge bases using LLMs.
+一種用 LLM 建立個人知識庫的模式。
 
-This is an idea file, it is designed to be copy pasted to your own LLM Agent (e.g. OpenAI Codex, Claude Code, OpenCode / Pi, or etc.). Its goal is to communicate the high level idea, but your agent will build out the specifics in collaboration with you.
-The core idea
+這是一份**理念文件**，設計來複製貼上給你的 LLM Agent（例如 OpenAI Codex、Claude Code、OpenCode/Pi 等）。它的目標是傳達高層次的概念，至於具體實作會由你的 agent 跟你協作建構出來。
 
-Most people's experience with LLMs and documents looks like RAG: you upload a collection of files, the LLM retrieves relevant chunks at query time, and generates an answer. This works, but the LLM is rediscovering knowledge from scratch on every question. There's no accumulation. Ask a subtle question that requires synthesizing five documents, and the LLM has to find and piece together the relevant fragments every time. Nothing is built up. NotebookLM, ChatGPT file uploads, and most RAG systems work this way.
+---
 
-The idea here is different. Instead of just retrieving from raw documents at query time, the LLM incrementally builds and maintains a persistent wiki — a structured, interlinked collection of markdown files that sits between you and the raw sources. When you add a new source, the LLM doesn't just index it for later retrieval. It reads it, extracts the key information, and integrates it into the existing wiki — updating entity pages, revising topic summaries, noting where new data contradicts old claims, strengthening or challenging the evolving synthesis. The knowledge is compiled once and then kept current, not re-derived on every query.
+## 核心理念
 
-This is the key difference: the wiki is a persistent, compounding artifact. The cross-references are already there. The contradictions have already been flagged. The synthesis already reflects everything you've read. The wiki keeps getting richer with every source you add and every question you ask.
+多數人接觸 LLM 與文件的方式是 RAG：上傳一堆檔案，提問時讓 LLM 撈相關片段、生成答案。這個方式行得通，但 LLM 在每次提問時都是**從零開始重新發現知識**。沒有任何累積。問一個微妙、需要綜合 5 份文件才能回答的問題，LLM 每次都要重新撈片段、重新拼湊。什麼都沒被建立起來。NotebookLM、ChatGPT 上傳檔案、大多數 RAG 系統都是這個運作方式。
 
-You never (or rarely) write the wiki yourself — the LLM writes and maintains all of it. You're in charge of sourcing, exploration, and asking the right questions. The LLM does all the grunt work — the summarizing, cross-referencing, filing, and bookkeeping that makes a knowledge base actually useful over time. In practice, I have the LLM agent open on one side and Obsidian open on the other. The LLM makes edits based on our conversation, and I browse the results in real time — following links, checking the graph view, reading the updated pages. Obsidian is the IDE; the LLM is the programmer; the wiki is the codebase.
+這份文件提出的想法**不一樣**。與其在 query 時才從原始文件撈內容，不如讓 LLM **逐步建構並維護一個持續存在的 wiki**——一個由 markdown 檔案組成、有結構、彼此互相連結的知識庫，介於你和原始來源之間。當你新增一份來源時，LLM 不只是把它索引起來等以後檢索；它會**閱讀那份來源、提取關鍵資訊、整合進現有的 wiki**——更新實體頁面、修訂主題摘要、標記新資料與舊論點的衝突、強化或挑戰逐漸演進的綜合分析。**知識被編譯一次，然後持續維護更新**，而不是每次 query 都重新推導一次。
 
-This can apply to a lot of different contexts. A few examples:
+這就是關鍵差異：**wiki 是一個會持續複利累積的工件**。交叉引用早就在那裡了。矛盾早就被標記了。綜合分析已經反映了你讀過的一切。Wiki 隨著你新增每一份來源、問出每一個問題，而越長越豐富。
 
-    Personal: tracking your own goals, health, psychology, self-improvement — filing journal entries, articles, podcast notes, and building up a structured picture of yourself over time.
-    Research: going deep on a topic over weeks or months — reading papers, articles, reports, and incrementally building a comprehensive wiki with an evolving thesis.
-    Reading a book: filing each chapter as you go, building out pages for characters, themes, plot threads, and how they connect. By the end you have a rich companion wiki. Think of fan wikis like Tolkien Gateway — thousands of interlinked pages covering characters, places, events, languages, built by a community of volunteers over years. You could build something like that personally as you read, with the LLM doing all the cross-referencing and maintenance.
-    Business/team: an internal wiki maintained by LLMs, fed by Slack threads, meeting transcripts, project documents, customer calls. Possibly with humans in the loop reviewing updates. The wiki stays current because the LLM does the maintenance that no one on the team wants to do.
-    Competitive analysis, due diligence, trip planning, course notes, hobby deep-dives — anything where you're accumulating knowledge over time and want it organized rather than scattered.
+你（幾乎）不會親手寫 wiki——LLM 會寫並維護所有內容。你負責的是：**找來源、做探索、問對問題**。LLM 負責所有雜事——摘要、交叉引用、歸檔、簿記，這些是讓知識庫真正有用的工作，但人類維護起來會崩潰。在實務上，我會一邊開著 LLM agent、一邊開著 Obsidian。LLM 根據對話編輯內容，我即時瀏覽結果——點連結、看 graph view、讀更新後的頁面。**Obsidian 是 IDE，LLM 是程式員，wiki 是 codebase。**
 
-Architecture
+這個模式可以套用到很多情境，舉幾個例子：
 
-There are three layers:
+- **個人**：追蹤自己的目標、健康、心理、自我成長——歸檔日記、文章、podcast 筆記，慢慢建立關於自己的結構化全貌。
+- **研究**：在某個主題上深耕數週數月——讀 paper、文章、報告，並逐步建構一份完整的 wiki，論點隨著閱讀演化。
+- **讀一本書**：每讀一章就歸檔一次，建立角色、主題、情節線、彼此連結的頁面。讀完整本書時，你就有了一份豐富的伴讀 wiki。想想看 Tolkien Gateway 這種書迷 wiki——上千個彼此連結的頁面涵蓋角色、地點、事件、語言，是一群志工花了好幾年累積出來的。你也可以一邊讀書、一邊靠 LLM 做交叉引用與維護，個人也能建出那種 wiki。
+- **業務／團隊**：由 LLM 維護的內部 wiki，餵給它 Slack 對話、會議逐字稿、專案文件、客戶通話。可以人類在迴圈中審核更新。Wiki 持續最新，因為 LLM 做了沒人想做的維護工作。
+- **競品分析、盡職調查、旅行規劃、課程筆記、興趣鑽研**——任何「你會隨時間累積知識並希望它被組織而非散落」的場景。
 
-Raw sources — your curated collection of source documents. Articles, papers, images, data files. These are immutable — the LLM reads from them but never modifies them. This is your source of truth.
+---
 
-The wiki — a directory of LLM-generated markdown files. Summaries, entity pages, concept pages, comparisons, an overview, a synthesis. The LLM owns this layer entirely. It creates pages, updates them when new sources arrive, maintains cross-references, and keeps everything consistent. You read it; the LLM writes it.
+## 架構
 
-The schema — a document (e.g. CLAUDE.md for Claude Code or AGENTS.md for Codex) that tells the LLM how the wiki is structured, what the conventions are, and what workflows to follow when ingesting sources, answering questions, or maintaining the wiki. This is the key configuration file — it's what makes the LLM a disciplined wiki maintainer rather than a generic chatbot. You and the LLM co-evolve this over time as you figure out what works for your domain.
-Operations
+有三層：
 
-Ingest. You drop a new source into the raw collection and tell the LLM to process it. An example flow: the LLM reads the source, discusses key takeaways with you, writes a summary page in the wiki, updates the index, updates relevant entity and concept pages across the wiki, and appends an entry to the log. A single source might touch 10-15 wiki pages. Personally I prefer to ingest sources one at a time and stay involved — I read the summaries, check the updates, and guide the LLM on what to emphasize. But you could also batch-ingest many sources at once with less supervision. It's up to you to develop the workflow that fits your style and document it in the schema for future sessions.
+**原始來源（Raw sources）**——你精選的來源文件集合。文章、論文、圖片、資料檔。這層**不可修改**——LLM 只讀取，永不寫入。這是你的事實源頭（source of truth）。
 
-Query. You ask questions against the wiki. The LLM searches for relevant pages, reads them, and synthesizes an answer with citations. Answers can take different forms depending on the question — a markdown page, a comparison table, a slide deck (Marp), a chart (matplotlib), a canvas. The important insight: good answers can be filed back into the wiki as new pages. A comparison you asked for, an analysis, a connection you discovered — these are valuable and shouldn't disappear into chat history. This way your explorations compound in the knowledge base just like ingested sources do.
+**Wiki**——一個由 LLM 生成的 markdown 檔案目錄。摘要、實體頁面、概念頁面、比較分析、總覽、綜合論點。這層完全由 LLM 擁有。它建立頁面、在新來源到達時更新它們、維護交叉引用、保持整體一致性。**你讀，LLM 寫**。
 
-Lint. Periodically, ask the LLM to health-check the wiki. Look for: contradictions between pages, stale claims that newer sources have superseded, orphan pages with no inbound links, important concepts mentioned but lacking their own page, missing cross-references, data gaps that could be filled with a web search. The LLM is good at suggesting new questions to investigate and new sources to look for. This keeps the wiki healthy as it grows.
-Indexing and logging
+**Schema**——一份說明文件（例如給 Claude Code 的 `CLAUDE.md`、給 Codex 的 `AGENTS.md`），告訴 LLM 這份 wiki 的結構、約定俗成的慣例、以及在 ingest、查詢、維護 wiki 時要遵守的工作流程。這是**關鍵設定檔**——它讓 LLM 變成一個有紀律的 wiki 維護者，而不是一個泛用聊天機器人。你跟 LLM 會隨著時間共同演化這份 schema，慢慢摸索出最適合你領域的做法。
 
-Two special files help the LLM (and you) navigate the wiki as it grows. They serve different purposes:
+---
 
-index.md is content-oriented. It's a catalog of everything in the wiki — each page listed with a link, a one-line summary, and optionally metadata like date or source count. Organized by category (entities, concepts, sources, etc.). The LLM updates it on every ingest. When answering a query, the LLM reads the index first to find relevant pages, then drills into them. This works surprisingly well at moderate scale (~100 sources, ~hundreds of pages) and avoids the need for embedding-based RAG infrastructure.
+## 操作
 
-log.md is chronological. It's an append-only record of what happened and when — ingests, queries, lint passes. A useful tip: if each entry starts with a consistent prefix (e.g. ## [2026-04-02] ingest | Article Title), the log becomes parseable with simple unix tools — grep "^## \[" log.md | tail -5 gives you the last 5 entries. The log gives you a timeline of the wiki's evolution and helps the LLM understand what's been done recently.
-Optional: CLI tools
+**Ingest（載入）**。你把新來源放進 raw 目錄，告訴 LLM 處理它。一個範例流程：LLM 讀取來源、跟你討論關鍵重點、在 wiki 寫一頁摘要、更新索引、更新 wiki 中相關的實體與概念頁面、在 log 加入一筆紀錄。**一份來源可能會碰到 10–15 個 wiki 頁面。** 我個人偏好一次 ingest 一份，全程參與——讀摘要、檢查更新、引導 LLM 強調哪些重點。但你也可以一次批次 ingest 多份、放手讓 LLM 自己跑。發展出適合你風格的工作流，並把它記在 schema 裡留給未來的 session 參考。
 
-At some point you may want to build small tools that help the LLM operate on the wiki more efficiently. A search engine over the wiki pages is the most obvious one — at small scale the index file is enough, but as the wiki grows you want proper search. qmd is a good option: it's a local search engine for markdown files with hybrid BM25/vector search and LLM re-ranking, all on-device. It has both a CLI (so the LLM can shell out to it) and an MCP server (so the LLM can use it as a native tool). You could also build something simpler yourself — the LLM can help you vibe-code a naive search script as the need arises.
-Tips and tricks
+**Query（查詢）**。你對 wiki 提問。LLM 搜尋相關頁面、讀取它們、綜合出帶引用的回答。回答可以是不同形式——markdown 頁面、比較表、Marp 簡報、matplotlib 圖表、canvas。**關鍵洞察**：好的回答可以被歸檔回 wiki 變成新頁面。一份你要的比較、一個分析、一個你發現的連結——這些有價值的東西不該消失在對話記錄裡。如此一來你的探索也會像 ingest 進來的來源一樣，在知識庫裡複利累積。
 
-    Obsidian Web Clipper is a browser extension that converts web articles to markdown. Very useful for quickly getting sources into your raw collection.
-    Download images locally. In Obsidian Settings → Files and links, set "Attachment folder path" to a fixed directory (e.g. raw/assets/). Then in Settings → Hotkeys, search for "Download" to find "Download attachments for current file" and bind it to a hotkey (e.g. Ctrl+Shift+D). After clipping an article, hit the hotkey and all images get downloaded to local disk. This is optional but useful — it lets the LLM view and reference images directly instead of relying on URLs that may break. Note that LLMs can't natively read markdown with inline images in one pass — the workaround is to have the LLM read the text first, then view some or all of the referenced images separately to gain additional context. It's a bit clunky but works well enough.
-    Obsidian's graph view is the best way to see the shape of your wiki — what's connected to what, which pages are hubs, which are orphans.
-    Marp is a markdown-based slide deck format. Obsidian has a plugin for it. Useful for generating presentations directly from wiki content.
-    Dataview is an Obsidian plugin that runs queries over page frontmatter. If your LLM adds YAML frontmatter to wiki pages (tags, dates, source counts), Dataview can generate dynamic tables and lists.
-    The wiki is just a git repo of markdown files. You get version history, branching, and collaboration for free.
+**Lint（健檢）**。定期請 LLM 對 wiki 做健康檢查。找出：頁面之間的矛盾、被新來源推翻但未更新的舊論點、沒有任何反向連結的孤立頁面、被多次提及但沒有自己頁面的重要概念、缺失的交叉引用、可以靠網路搜尋補上的資料缺口。LLM 很擅長建議「下一個該調查的問題」與「該找的新來源」。這讓 wiki 在成長過程中保持健康。
 
-Why this works
+---
 
-The tedious part of maintaining a knowledge base is not the reading or the thinking — it's the bookkeeping. Updating cross-references, keeping summaries current, noting when new data contradicts old claims, maintaining consistency across dozens of pages. Humans abandon wikis because the maintenance burden grows faster than the value. LLMs don't get bored, don't forget to update a cross-reference, and can touch 15 files in one pass. The wiki stays maintained because the cost of maintenance is near zero.
+## 索引與日誌
 
-The human's job is to curate sources, direct the analysis, ask good questions, and think about what it all means. The LLM's job is everything else.
+兩個特殊檔案幫助 LLM（以及你）導航逐漸變大的 wiki，它們各有用途：
 
-The idea is related in spirit to Vannevar Bush's Memex (1945) — a personal, curated knowledge store with associative trails between documents. Bush's vision was closer to this than to what the web became: private, actively curated, with the connections between documents as valuable as the documents themselves. The part he couldn't solve was who does the maintenance. The LLM handles that.
-Note
+**`index.md`** 是**內容導向**的。它是整個 wiki 的目錄——每一頁都有連結、一行摘要、選用的元資料（日期、來源數量等），按類別組織（entities、concepts、sources 等）。LLM 在每次 ingest 時都會更新它。回答 query 時 LLM 會先讀 index 找出相關頁面，再深入。**這在中等規模（約 100 份來源、數百個頁面）已經夠用了**，免去 embedding-based RAG 的基礎建設。
 
-This document is intentionally abstract. It describes the idea, not a specific implementation. The exact directory structure, the schema conventions, the page formats, the tooling — all of that will depend on your domain, your preferences, and your LLM of choice. Everything mentioned above is optional and modular — pick what's useful, ignore what isn't. For example: your sources might be text-only, so you don't need image handling at all. Your wiki might be small enough that the index file is all you need, no search engine required. You might not care about slide decks and just want markdown pages. You might want a completely different set of output formats. The right way to use this is to share it with your LLM agent and work together to instantiate a version that fits your needs. The document's only job is to communicate the pattern. Your LLM can figure out the rest.
+**`log.md`** 是**時序導向**的。它是 append-only 的紀錄——ingest、query、lint 何時發生了什麼。**小撇步**：如果每筆紀錄都用一致的開頭（例如 `## [2026-04-02] ingest | 文章標題`），這份 log 就能用簡單的 unix 工具解析——`grep "^## \[" log.md | tail -5` 就能拿到最近 5 筆。Log 給你 wiki 的演化時間軸，也幫 LLM 了解最近做了什麼。
+
+---
+
+## 選用：CLI 工具
+
+某個時間點你會想做小工具讓 LLM 操作 wiki 更有效率。最明顯的是 wiki 頁面的搜尋引擎——小規模時 index 檔已經夠了，但 wiki 變大後就需要正規搜尋。
+
+**qmd** 是個不錯的選擇：本地 markdown 檔案的混合搜尋（BM25 + 向量）+ LLM rerank，全部在裝置上跑。它有 CLI（LLM 可以 shell 呼叫）也有 MCP server（LLM 可以當原生工具用）。
+
+你也可以自己做更簡單的——LLM 可以幫你 vibe-code 一個土炮搜尋 script，看需要而定。
+
+---
+
+## Tips & Tricks
+
+- **Obsidian Web Clipper** 是把網路文章轉 markdown 的瀏覽器擴充。對快速把來源放進 raw 集合非常有用。
+- **本地下載圖片**。在 Obsidian Settings → Files and links 把「Attachment folder path」設成固定目錄（例如 `raw/assets/`）。然後在 Settings → Hotkeys 搜尋「Download」找到「Download attachments for current file」，綁個快捷鍵（例如 Ctrl+Shift+D）。clip 完文章按下快捷鍵，所有圖片就會下載到本地。這是選用但很實用——LLM 可以直接看與引用圖片，不用依賴可能會壞掉的 URL。注意：LLM 沒辦法一次讀取「帶圖片的 markdown」的全部——變通方式是先讓 LLM 讀文字，然後再單獨「看」幾張圖片補脈絡。有點笨拙但夠用。
+- **Obsidian 的 graph view** 是看 wiki 形狀的最佳方式——什麼連到什麼、哪些頁面是樞紐、哪些是孤立節點。
+- **Marp** 是基於 markdown 的投影片格式。Obsidian 有對應的 plugin。可以從 wiki 內容直接生成簡報。
+- **Dataview** 是 Obsidian 的 plugin，能對頁面 frontmatter 跑 query。如果你的 LLM 給 wiki 頁面加 YAML frontmatter（tags、dates、source counts），Dataview 就能生出動態表格與清單。
+- **Wiki 就是一個 git repo 的 markdown 檔案集合**。版本歷史、分支、協作——全部免費。
+
+---
+
+## 為什麼這個模式行得通
+
+維護知識庫的辛苦不在「讀」或「想」——在於**簿記**。更新交叉引用、保持摘要最新、標記新資料推翻舊論點之處、跨數十個頁面維持一致性。人類會放棄 wiki，因為**維護成本成長得比價值還快**。LLM 不會無聊、不會忘記更新交叉引用、可以一次碰 15 個檔案。**Wiki 能持續被維護，是因為維護成本接近零。**
+
+人類的工作是：**精選來源、引導分析、問好問題、思考意義**。
+LLM 的工作是：**其他所有事**。
+
+這個概念精神上跟 Vannevar Bush 的 Memex（1945）類似——個人的、精選的知識儲存，文件之間有「聯想軌跡」連結。Bush 的願景比現在的網路更接近這個——私密、主動策展、文件之間的連結與文件本身一樣有價值。他沒能解決的部分是：誰來做維護？**LLM 來做。**
+
+---
+
+## 註記
+
+這份文件**故意保持抽象**。它描述的是**模式**，不是某個具體實作。確切的目錄結構、schema 慣例、頁面格式、工具——這些都會依你的領域、你的偏好、你選的 LLM 而異。上面提到的一切都是**選用且模組化**的——挑有用的用，沒用的略過。例如：你的來源可能只有純文字，那就不需要圖片處理；你的 wiki 可能小到只需 index 檔，不用搜尋引擎；你可能不在乎簡報，只想要 markdown 頁面；你可能想要完全不同的輸出格式集合。
+
+**正確的用法**：把這份文件分享給你的 LLM agent，跟它一起為你的需求**實例化出一個版本**。這份文件唯一的工作是**傳達模式**，剩下的你的 LLM 會搞定。
