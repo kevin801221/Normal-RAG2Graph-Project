@@ -1,19 +1,30 @@
-# 完整操作流程：從 Antigravity 載入到完成
+# 三階段 RAG 教學完整流程
 
-> 每一步都是可複製貼上的指令或 prompt。照著走就能完成整個專案。
+> 這是 `starter-kit` 分支的教學主腳本。會帶你走完 3 個階段，每階段使用不同的技術哲學，學完之後你會對「LLM × 知識管理」這件事有完整的視角。
 
 ---
 
-## Phase 0｜環境準備（5 分鐘）
+## 三階段全景
+
+| 階段 | 路徑 | 技術核心 | 預估時間 | 你寫什麼 |
+|---|---|---|---|---|
+| **Stage 1：普通 RAG** | 本分支 `backend/` + `frontend/` | ChromaDB + Gemini Embedding + 固定字切 | 約 90 分鐘 | Python 後端 + Next.js 前端 |
+| **Stage 2：LLM Wiki** | 本分支 `wiki-project/` | Markdown wiki + Agent 自律維護 | 約 60 分鐘 | Markdown 提示與 schema |
+| **Stage 3：Semantic GraphRAG** | `git checkout feature/semantic-graphrag` | LangChain + SemanticChunker + LLMGraphTransformer | 約 60–90 分鐘 | 主要是「讀別人寫好的 code」並對照 |
+
+> 三個階段不是「越後面越好」，而是**三種不同哲學**：Stage 1 = 取代知識管理（檢索式），Stage 2 = 累積知識（編譯式），Stage 3 = 自動化（混合式）。學完才能看出各自適用情境。
+
+---
+
+## Phase 0｜環境準備（5 分鐘，每階段共用）
 
 ### 0-1. 確認工具已安裝
 ```bash
-# 終端機依序確認
 antigravity --version    # Antigravity IDE
 gemini --version         # Gemini CLI
 uv --version             # Python package manager
 node --version           # Node.js v18+
-echo $GOOGLE_API_KEY     # 確認有值
+echo $GOOGLE_API_KEY     # 確認 .env 或 shell 都有值
 ```
 
 ### 0-2. 用 Antigravity 開啟專案
@@ -22,25 +33,25 @@ cd /Users/kevinluo/google-agent-ecosystem/Antigravity-work/Normal-RAG2Graph-Proj
 antigravity .
 ```
 
-### 0-3. 確認 Antigravity 載入 Rules
-打開 Antigravity 後，在 Agent 面板確認它已讀取：
-- `.agents/rules.md` ← 專案憲法
-- `.agents/skills/` 下 4 個 skill 檔案
-
-可以問 agent 驗證：
+### 0-3. 確認 Antigravity 有讀到 Rules
+在 Agent 面板問：
 ```
-你有讀到 rules.md 嗎？列出你知道的技術棧限制。
+你有讀到 .agents/rules.md 嗎？列出技術棧限制。
 ```
-agent 應該回答：FastAPI + uv、ChromaDB、Gemini、Next.js + Tailwind... 確認載入正確。
+應該回答：FastAPI + uv、ChromaDB、Gemini（embedding 嚴格 `models/gemini-embedding-001`）、Next.js + Tailwind...。
 
 ---
 
-## Phase 1｜M0：AI Studio 設計 RAG UI（15 分鐘）
+# Stage 1｜普通 RAG（90 分鐘）
 
-### 1-1. 開啟 AI Studio
-瀏覽器打開 https://aistudio.google.com → 新對話
+> 在這個 stage 你會親手蓋一個能上傳 PDF、用向量檢索回答問題的 RAG 系統。技術棧最傳統，但你會親身體會「chunking 切多大、embedding 怎麼選、為什麼 retrieval 會錯」這些後續 Stage 才講得清楚的痛點。
 
-### 1-2. 貼入 UI 設計 prompt（純 RAG 版，不提 Graph）
+## M0：AI Studio 設計 RAG UI（15 分鐘）
+
+### 0-1. 開啟 AI Studio
+瀏覽器打開 https://aistudio.google.com → 新對話。
+
+### 0-2. 貼入 UI 設計 prompt
 ```
 幫我設計一個 dark-mode 文件問答平台（RAG Chatbot）的完整 UI，用 React + TailwindCSS 寫一個可預覽的單頁元件。
 
@@ -51,494 +62,287 @@ agent 應該回答：FastAPI + uv、ChromaDB、Gemini、Next.js + Tailwind... �
 - 右面板佔滿剩餘空間：顯示檢索到的原文片段（Retrieved Chunks）
 
 左面板：
-- 頂部：標題 "Smart RAG"，用 gradient 文字（藍→靛→紫），副標 "Document Q&A Engine"
-- 有兩個 tab 可切換：Chat 和 Documents
+- 頂部：標題 "Smart RAG"，gradient 文字（藍→靛→紫），副標 "Document Q&A Engine"
+- 兩個 tab 可切換：Chat 和 Documents
 
 Chat tab：
-- 訊息氣泡列表（user = 靛藍漸層圓角靠右, assistant = 深灰卡片靠左）
+- 訊息氣泡列表（user = 靛藍漸層圓角靠右，assistant = 深灰卡片靠左）
 - 底部圓形輸入框 + 送出按鈕
 - 正在回覆時顯示三個跳動圓點
 
 Documents tab：
 - 頂部一個大的「Upload New Document」按鈕（靛藍漸層），支援 docx/pdf/txt
-- 上傳中顯示 processing 卡片帶 spinner 和階段文字（parsing → chunking → vectorizing → completed）
+- 上傳中顯示 processing 卡片帶 spinner 與階段文字（parsing → chunking → vectorizing → completed）
 - 已索引文件清單，每個有檔名、上傳時間、狀態 badge、垃圾桶刪除圖示
-- 點文件有 hover 效果
 
 右面板（Retrieved Context）：
-- 預設空白狀態：中間顯示文件 icon + 「Ask a question to see retrieved chunks here」
-- 當使用者問了問題後，顯示 top-5 檢索到的原文片段卡片：
-  - 每張卡片：來源檔名、relevance score 進度條、text snippet（200 字截斷）
-  - 卡片有微光邊框，依 score 高低排序
+- 預設空白：中間顯示文件 icon + 「Ask a question to see retrieved chunks here」
+- 提問後顯示 top-5 檢索到的原文片段卡片：來源檔名、relevance score 進度條、text snippet（200 字截斷）
 
 整體風格：
-- 背景 slate-950, 卡片 slate-800/80, 邊框 slate-700/50
-- glassmorphism: backdrop-blur, 半透明背景
-- 字體用 sans-serif, 間距寬鬆
-- 用 lucide-react 的 icon（Upload, Send, RefreshCw, FileText, MessageSquare, Database, Trash2, Search）
+- 背景 slate-950，卡片 slate-800/80，邊框 slate-700/50
+- glassmorphism：backdrop-blur、半透明背景
+- lucide-react icon（Upload, Send, RefreshCw, FileText, MessageSquare, Database, Trash2, Search）
 
 請產出完整可運行的 React 元件程式碼。
-第一次普通 RAG 產出在: 
-/Users/kevinluo/google-agent-ecosystem/Antigravity-work/Normal-RAG2Graph-Project/AI-studio-example/hybrid-graphrag-ui
-/Users/kevinluo/google-agent-ecosystem/Antigravity-work/Normal-RAG2Graph-Project/AI-studio-example
-請參考這一份前端先設計出第一次的普通 RAG UI
 ```
 
-### 1-3. 保存設計產出
-- AI Studio 如果有預覽 → 截圖
-- 把截圖存到專案：`docs/ui-design-v1.png`
-- 把 AI Studio 生成的 React code 存到：`docs/ui-design-v1-code.tsx`（僅參考用，不直接用）
+### 0-3. 保存設計產出
+把產出的 .tsx 存進 `AI-studio-example/smart-rag/app/page.tsx` 當參考。
 
-### 1-4. 回到 Antigravity 確認
+---
+
+## M1：寫 Spec（10 分鐘）
+
+在 Antigravity Agent 貼入：
 ```
-我剛在 AI Studio 設計了 RAG UI，截圖已存在 docs/ui-design-v1.png。
-請確認你能看到這個檔案。
+請依 .agents/rules.md 與 AI-studio-example/smart-rag 的 UI 設計，
+撰寫 spec/spec.md 與 spec/PRD.md。
+
+Spec 需涵蓋：
+- 後端 API 路由（/api/v1/documents/upload、/status/:job_id、/documents、:doc_id DELETE、/chat/query）
+- 資料模型（QueryRequest、ChatResponse、RetrievedChunk、Document、Job）
+- ChromaDB collection 設計（一個 documents_collection，metadata 帶 doc_id/file_name/chunk_index）
+- Gemini 模型用法（embedding：models/gemini-embedding-001 嚴格寫死；生成：gemini-2.5-flash）
+- 前後端透過 chunk_id 強綁定
+
+Review 後問我有沒有要調整再開始 M2。
 ```
 
 ---
 
-## Phase 2｜M1：寫 Spec（10 分鐘）
+## M2：最小 RAG 後端（20 分鐘）
 
-### 2-1. 在 Antigravity Agent 貼入 prompt
+### 2-1. 貼入 prompt
 ```
-你是資深系統架構師。我要做一個 Hybrid RAG 平台：
-- 使用者上傳 docx/pdf/txt，後端 chunk + embed 存 Chroma。
-- 前端左邊 chatbot，右邊顯示文件清單。
-- 未來會升級成 GraphRAG，要能在「普通 RAG」「GraphRAG」兩種模式切換。
-- UI 設計稿見 docs/ui-design-v1.png
+請按 spec/spec.md 完成最小可運作的 FastAPI 後端：
 
-請依 rules.md，先產出 spec/spec.md 與 spec/PRD.md，涵蓋：
-1. 技術棧 2. 資料流 3. API 列表 4. YAGNI 清單。
-禁止寫任何 code，只寫 spec。完成後等我 review。
-```
+1. 在 backend/app/main.py 補上 spec 列出的所有 endpoint
+2. 新建 backend/app/rag_engine.py 處理：PDF 解析（pypdf）→ 切割（RecursiveCharacterTextSplitter chunk_size=1000 overlap=200）→ Gemini embedding → 寫入 ChromaDB（PersistentClient path=./local_chromadb）
+3. /api/v1/chat/query 用 ChromaDB top-5 檢索 + Gemini 2.5 Flash 生成回答
+4. 用 uv 安裝依賴：fastapi[standard]、chromadb、google-generativeai、pypdf、langchain-text-splitters、python-multipart
 
-### 2-2. Review spec
-Agent 產出後，打開 `spec/spec.md` 快速確認：
-- [ ] 技術棧有沒有亂加東西（應該只有 Rules 裡列的）
-- [ ] API 列表有沒有 POST /upload、GET /status、POST /query、GET /documents、DELETE /documents/{id}
-- [ ] YAGNI 清單有沒有明確排除 Neo4j、Celery、SSE streaming
-- [ ] 有提到未來 GraphRAG 升級路徑
-
-不滿意就直接跟 agent 說哪裡要改。
-
----
-
-## Phase 3｜M2：最小 RAG 後端（20 分鐘）
-
-### 3-1. 在 Antigravity Agent 貼入 prompt
-```
-根據 spec/spec.md，呼叫 skill: fastapi-uv-setup + rag-pipeline，
-建立 backend/：
-- app/main.py：POST /upload、POST /query、GET /documents、DELETE /documents/{id}、GET /status/{job_id}
-- app/rag_engine.py：parse_document、chunk_text、vectorize、query_vector
-- 不要做 Graph、不要做 SQLite，純 Chroma。
-- 用 BackgroundTasks 跑 ingestion，回傳 job_id，另開 /status/{job_id}。
-完成後執行 `uv run uvicorn app.main:app --reload` 驗證啟動成功。
+注意：embedding 模型必須是 "models/gemini-embedding-001"，這是憲法強制。
+不要動 .env，假設 GOOGLE_API_KEY 已在環境變數。
 ```
 
-### 3-2. 等 agent 完成後，驗證
-在 Antigravity 的終端機或外部終端機：
+### 2-2. 等 agent 完成後驗證
 ```bash
 cd backend
-
-# 確認 uv 有正確建立
-cat pyproject.toml   # 應該看到 fastapi, chromadb, llama-index 等
-
-# 啟動
-export GOOGLE_API_KEY="你的 key"
 uv run uvicorn app.main:app --reload
 ```
-
-### 3-3. 用 curl 測試 API
-另開一個終端機：
+另開 terminal：
 ```bash
-# 測試上傳
-curl -X POST http://localhost:8000/api/v1/documents/upload \
-  -F "file=@你的測試文件.docx"
-# 應回傳 {"job_id": "...", "doc_id": "..."}
-
-# 查狀態（把 JOB_ID 換成上面拿到的）
-curl http://localhost:8000/api/v1/documents/status/JOB_ID
-
-# 等 status=completed 後，測試問答
-curl -X POST http://localhost:8000/api/v1/chat/query \
-  -H "Content-Type: application/json" \
-  -d '{"query": "這份文件在講什麼？"}'
-
-# 列出文件
-curl http://localhost:8000/api/v1/documents
+curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/api/v1/documents
 ```
-
-### 3-4. 確認全通過再繼續
-- [ ] 上傳成功，job_id 有值
-- [ ] status 從 processing → completed
-- [ ] query 回傳有意義的答案
-- [ ] documents 列表有剛上傳的文件
 
 ---
 
-## Phase 4｜M3：前端聊天介面（20 分鐘）
+## M3：前端聊天介面（20 分鐘）
 
-### 4-1. 在 Antigravity Agent 貼入 prompt
+### 3-1. 貼入 prompt
 ```
-參考 docs/ui-design-v1.png 的 UI 設計，呼叫 skill: force-graph-ui（但這一版還沒 Graph，先不要 import ForceGraph）。
+請把 frontend/app/page.tsx 從現在的起手式骨架，改成 AI-studio-example/smart-rag/app/page.tsx 的完整 RAG 聊天介面，並串接 backend API：
 
-在 frontend/ 建立 Next.js App Router 專案：
-- app/page.tsx：照設計稿，左 450px Chat + Data Index tab，右邊暫時顯示「Graph Coming Soon」佔位。
-- 串接 http://localhost:8000/api/v1 的 /upload /query /documents /status。
-- 用 Tailwind + lucide-react icon，深色 glassmorphism 風格。
-- 上傳後每 2 秒 poll /status/{job_id}，完成後 refresh docs 清單。
-- 刪除文件要 confirm 對話框。
-跑 `npm run dev` 驗證。
+- POST /api/v1/documents/upload + 輪詢 /status/:job_id 顯示 parsing→chunking→vectorizing→completed
+- GET /api/v1/documents 載入文件清單
+- POST /api/v1/chat/query 送 query，把回應的 retrieved_context 顯示在右面板
+- DELETE /api/v1/documents/:doc_id 刪除文件
+
+不需 mock 資料，全部打真實 API。API base url 用 http://127.0.0.1:8000/api/v1。
 ```
 
-### 4-2. 啟動前端
+### 3-2. 啟動前端
 ```bash
 cd frontend
-npm install
+npm install     # 第一次
 npm run dev
-# 瀏覽器打開 http://localhost:3000
 ```
 
-### 4-3. 端到端測試
-確保 backend 還在跑（port 8000），然後在瀏覽器：
-- [ ] 看到雙面板，左邊 Chat tab 有歡迎訊息
-- [ ] 切到 Data Index tab，點 Upload 上傳文件
-- [ ] 看到 processing 卡片帶 spinner
-- [ ] 完成後文件出現在列表
-- [ ] 切回 Chat tab，輸入問題，收到回答
-- [ ] 右邊顯示 "Graph Coming Soon"
-
-### 4-4. 如果 UI 不滿意
-把 AI Studio 的截圖和當前截圖都給 agent：
-```
-目前前端長這樣（附截圖），但跟 docs/ui-design-v1.png 的設計有差距。
-具體差異是：（描述哪裡不對）
-請調整讓它更接近設計稿。
-```
+### 3-3. 端到端測試
+打開 http://localhost:3000：
+- [ ] 上傳 PDF 看到 progress 變化
+- [ ] 文件清單出現
+- [ ] 提問能回答 + 右側顯示 chunks
 
 ---
 
-## Phase 5｜M4：第一次 Commit 與雙 Agent 協作（5 分鐘）
+## M4：Stage 1 完工 commit（5 分鐘）
 
-### 5-1. 使用 Gemini CLI `/sync` 進行 Review 與 Commit
-我們已經配置好 `antigravity-collaboration` 技能和 `/sync` 指令。
-在 Gemini CLI 對話框輸入：
-
-```bash
+在 Gemini CLI 終端輸入：
+```
 /sync
 ```
 
-Gemini CLI 會自動：
-1. 讀取 `.antigravity_sync.md` 確認狀態。
-2. Review Antigravity 剛寫好的程式碼。
-3. 幫你產生 Conventional Commit。
-4. 更新狀態與下一步任務。
+Gemini CLI 會：
+1. 讀取 `.antigravity_sync.md` 確認狀態
+2. Review Antigravity 剛寫的程式碼
+3. 產生 Conventional Commit
+4. 更新狀態與下一步任務
 
-### 5-2. 推上 GitHub (可選)
+完成後可以推上 GitHub（可選）：
 ```bash
-gh repo create Normal-RAG2Graph --public --source=. --push
+git push -u origin starter-kit
 ```
 
-*(往後的 Milestone 只要完成一個段落，都可以直接呼叫 `/sync` 交給 Gemini CLI 接手)*
+🎉 **Stage 1 完成。你現在有一個能用的純向量 RAG 系統。**
+
+> 停一下，思考：剛剛這個系統，每次 query 都要從零撈 chunks，然後 LLM 重新拼湊答案。**沒有任何累積**——你問了 100 個問題，系統不會比第 1 個問題時更聰明。
+>
+> 這是 Stage 1 的核心限制。Stage 2 會徹底翻轉這個哲學。
 
 ---
 
-## Phase 6｜M5a：AI Studio 設計 GraphRAG UI（10 分鐘）
+# Stage 2｜LLM Wiki（60 分鐘）
 
-### 6-1. 回到 AI Studio，開新對話
+> 這個 stage 你不寫程式，**你寫提示**。跟 Antigravity + Gemini CLI 共創一份 schema，把它們調教成「自律的 wiki 維護者」。
+
+## 起步
+
+```bash
+cd wiki-project
+ls
 ```
-我有一個 dark-mode RAG chatbot（左右雙面板），現在要升級成 GraphRAG。
-幫我設計升級後的 UI，用 React + TailwindCSS。
+你會看到 `README.md`。仔細讀完 README（5 分鐘）。
 
-右面板改成：
-- 全版 force-directed graph（react-force-graph-2d）
-- 節點依 group 自動著色（Person=藍, Concept=綠, Org=橘, Event=紅, Location=紫）
-- 節點大小 = val 值
-- Chat 回答後，相關節點 glow 高亮（靛藍放射漸層 + 外圈光環）
-- 相關 link 兩端都命中時也高亮
-- 自動 centerAt 重心 + zoomToFit
+## 起手式 Prompt（貼到 Antigravity）
 
-左面板新增：
-- 點節點後在 Data Index tab 顯示「節點 grounding 側欄」：
-  - 節點名稱 + group badge + val 數字
-  - aliases 標籤列
-  - 「支持這個節點的原文片段」卡片：filename, salience 進度條（靛→紫漸層）, text snippet
-  - 「Chat about this Concept」按鈕
-- 聊天輸入框上方加 toggle switch：「⚡ Vector Only ↔ 🕸 GraphRAG」
-  - Vector Only 時右邊 graph 灰階 40% opacity
-  - 用 localStorage 持久化
+```
+請讀取專案根目錄的 llm-wiki.md，那是一份高層的 pattern 描述。
+請跟我一起用這個 pattern 來實例化 wiki-project/ 這個資料夾：
 
-保持原有的 Upload、文件列表、刪除、Reset 功能。
+1. 先讀完 llm-wiki.md，跟我討論 3 個關鍵設計決策
+   （例如：我們的 raw/ 要放什麼類型的文件？wiki/ 的目錄要不要分 entities/concepts/sources/synthesis？）
+2. 確認方向後，幫我在 wiki-project/CLAUDE.md 寫一份「給 Gemini CLI 看的 schema」
+3. 完成後更新 .antigravity_sync.md，交給 Gemini CLI Review。
 ```
 
-### 6-2. 保存
-- 截圖 → `docs/ui-design-v2-graphrag.png`
-- code → `docs/ui-design-v2-code.tsx`（僅參考）
+## 共創過程的關鍵節奏
+
+- **不要急著動筆**：Antigravity 應該先問你 2–3 個關鍵問題（你的領域、wiki 規模預期、要不要 image 處理...）
+- **Schema 是核心交付**：`wiki-project/CLAUDE.md` 要包含 4 大 SOP（Ingest / Query / Lint / 擴充搜尋）+ 頁面格式 + frontmatter 約定
+- **參考但不抄**：`/Users/kevinluo/google-agent-ecosystem/llm-wiki-graph/CLAUDE.md` 是另一個專案的成品，可以對照但要符合你自己的領域
+
+## 第一次 Ingest
+
+放一份 raw 檔到 `wiki-project/raw/`（任何 .md / .txt / .pdf 都行），然後開 Gemini CLI：
+
+```
+我剛在 wiki-project/raw/ 放了一份新文件，請依 wiki-project/CLAUDE.md 的 Ingest SOP 處理它。
+記得跟我討論 2-3 個關鍵重點再動筆。
+```
+
+## Stage 2 完成標準
+
+- [ ] `wiki-project/CLAUDE.md` 有完整 4 大 SOP
+- [ ] `wiki-project/raw/` 至少 1 份原始文件
+- [ ] `wiki-project/wiki/` 至少 5 個 page（包含 index.md、log.md、overview.md）
+- [ ] 跑過一次 Lint，能列出 2 個改進建議
+- [ ] Gemini CLI `/sync` 完成 commit
+
+🎉 **Stage 2 完成。你現在親身體會了「累積式知識」跟「檢索式 RAG」的根本差別。**
+
+> 停一下，思考：Stage 1 跟 Stage 2 的差別不只是技術，是**心智模型**：
+> - Stage 1 把文件當「資料倉儲」，每次 query 都重新提取
+> - Stage 2 把文件當「論點原料」，編譯一次後持續維護
+>
+> 那 Stage 3 呢？Stage 3 是「能不能讓 Stage 1 的自動化 + Stage 2 的結構化同時存在」。
 
 ---
 
-## Phase 7｜M5b：升級 GraphRAG 後端（25 分鐘）
+# Stage 3｜Semantic GraphRAG（60–90 分鐘，主要是讀 code）
 
-### 7-1. 在 Antigravity Agent 貼入 prompt
-```
-現在要把 Milestone 2 的純 Vector RAG 升級成 Hybrid GraphRAG。
-呼叫 skill: graph-extraction。
+> 這個 stage 你不再從零寫，而是**切到對照分支看現成實作**——LangChain 標準堆疊（SemanticChunker + LLMGraphTransformer）的完整 GraphRAG。重點是對比 Stage 1 看出差異。
 
-步驟：
-1. 新增 backend/app/db.py，建立 5 張 SQLite 表（documents / chunks / entities / links / entity_chunks），schema 見 skill。
-2. 修改 process_document：vectorize 後多跑一段「每 chunk LLM 萃取 entities+relations」→ upsert entities / entity_chunks / links。
-3. 新增 /graph/data、/graph/node/{id}/chunks 兩支 API。
-4. 修改 /chat/query：Chroma top-k → 反查 entity_chunks → 組 prompt 帶上 entities + relations → 回傳 highlighted_node_ids。
-5. 舊的 /upload /query 行為不變，確保 Milestone 2 的功能仍正常。
+## 切到完成版分支
 
-完成後做一次端到端測試：上傳文件 → 檢查 graph.db → 問答 → 確認回傳 highlighted_node_ids。
+```bash
+git checkout feature/semantic-graphrag
 ```
 
-### 7-2. 重啟後端驗證
+切過去後：
+- `backend/app/semantic_rag_engine.py` 是完整實作
+- `backend/app/rag_engine.py` 仍保留當對照
+- `frontend/app/components/GraphLegend.tsx` 是新的圖例元件
+- `docs/plans/2026-04-24-semantic-graphrag-design.md` 是設計理念
+- `docs/plans/2026-04-24-semantic-graphrag-implementation.md` 是 17-task 實作計畫（為 Antigravity+Gemini CLI 協作設計）
+
+## 啟動
+
 ```bash
 cd backend
+uv run uvicorn app.main:app --reload --port 8000
 
-# 如果有舊的 chroma_db 和 graph.db，先清掉重來
-rm -rf chroma_db graph.db raw
-
-# 啟動
-uv run uvicorn app.main:app --reload
-```
-
-### 7-3. 驗證 GraphRAG
-```bash
-# 上傳文件
-curl -X POST http://localhost:8000/api/v1/documents/upload \
-  -F "file=@你的測試文件.docx"
-
-# 等完成後...
-
-# 檢查 SQLite
-sqlite3 backend/graph.db ".tables"
-# 應顯示：chunks  documents  entities  entity_chunks  links
-
-sqlite3 backend/graph.db "SELECT COUNT(*) FROM entities"
-# 應該 > 0
-
-# 測試 graph API
-curl http://localhost:8000/api/v1/graph/data | python -m json.tool | head -30
-
-# 測試問答（看 highlighted_node_ids）
-curl -X POST http://localhost:8000/api/v1/chat/query \
-  -H "Content-Type: application/json" \
-  -d '{"query": "這份文件的核心概念是什麼？"}' | python -m json.tool
-# 回傳應包含 "highlighted_node_ids": [...]
-```
-
-### 7-4. Commit
-```bash
-git add .
-gmsg
-git commit -m "$(gmsg)"
-git push
-```
-
----
-
-## Phase 8｜M6：雙模式 + Graph UI（20 分鐘）
-
-### 8-1. 在 Antigravity Agent 貼入 prompt
-```
-參考 docs/ui-design-v2-graphrag.png 的設計稿。
-
-後端：
-在 /chat/query 加一個 mode: "vector" | "hybrid" 參數。
-- vector：只用 Chroma 檢索，不查 SQLite，不回傳 highlighted_node_ids。
-- hybrid：走 GraphRAG 流程。
-預設 hybrid。
-
-前端（照設計稿 v2）：
-1. 右面板：替換 "Graph Coming Soon"，import ForceGraph2D（dynamic, ssr:false），呼叫 skill: force-graph-ui 實作節點繪製、高亮、glow。
-2. 新增 components/GraphView.tsx，實作 nodeCanvasObject 自定義繪製（節點大小=val, 顏色=group, 高亮=glow ring）。
-3. 聊天輸入框上方加 toggle switch：「⚡ Vector Only ↔ 🕸 GraphRAG」。
-4. Vector Only 時 graph panel 灰階 40% opacity，query 帶 mode="vector"。
-5. state 用 localStorage 持久化。
-6. 頁面載入時 GET /graph/data 拿節點資料。
-
-跑起來驗證兩種模式都能正常問答。
-```
-
-### 8-2. 安裝前端新依賴（agent 應該會做，確認一下）
-```bash
+# 另一個 terminal
 cd frontend
-npm ls react-force-graph-2d || npm install react-force-graph-2d
+npm install     # 依賴跟 starter-kit 不同
 npm run dev
 ```
 
-### 8-3. 瀏覽器驗證
-- [ ] 右面板出現 force graph，有節點有連線
-- [ ] 節點依 group 不同顏色
-- [ ] 切到 Vector Only → graph 灰階
-- [ ] 切回 GraphRAG → graph 恢復彩色
-- [ ] 問問題 → GraphRAG 模式下節點 glow 高亮
-- [ ] Vector Only 模式下無高亮
-- [ ] 重新整理頁面 → toggle 狀態持久化
+## 對照實驗（教學高潮）
 
-### 8-4. Commit
-```bash
-git add .
-gmsg
-git commit -m "$(gmsg)"
-git push
-```
+準備同一份 PDF，兩個分支各跑一次，做下表：
 
----
+| 觀察項 | starter-kit (Stage 1) | feature/semantic-graphrag |
+|---|---|---|
+| 切出幾個 chunk | | |
+| Graph 節點顏色種類 | 0（沒 graph） | 期望 4–6 種 |
+| Relation 型別 | 不適用 | WORKS_AT / LOCATED_IN... |
+| 問「文件作者是誰？」答得對嗎 | | |
+| 問「文件講了哪些核心概念？」答得對嗎 | | |
 
-## Phase 9｜M7：反查高亮 + Grounding（15 分鐘）
+> **重點教學案例**：問「作者是誰？」時，**starter-kit 反而比 semantic 答得對**。因為 SemanticChunker 把標題頁的作者列表獨立成一個 topical-coherence 弱的小 chunk，retrieval 時 References 章節的「作者名+機構名」反而 embedding 相似度更高。這是 semantic chunking 的真實代價，不要藏起來——這是 walkthrough Phase 6 的核心案例。
 
-### 9-1. 在 Antigravity Agent 貼入 prompt
-```
-照 docs/ui-design-v2-graphrag.png 設計稿，完成 chunk↔entity 的雙向反查 UI：
+## Stage 3 完成標準
 
-1. Chat 回覆後，收到 highlighted_node_ids → GraphView.tsx 算重心、centerAt、zoomToFit、glow。Link 兩端都命中也高亮。
-2. 點任一 node → 切到 Data Index tab 顯示 grounding 側欄：
-   - 節點名 + group badge + val
-   - aliases 標籤列
-   - GET /graph/node/{id}/chunks 的原文片段卡片，帶 salience 進度條（靛→紫漸層）
-   - text snippet 最多 200 字
-3. 「Chat about this Concept」按鈕，自動填入 "Tell me more about {node.name}" 並切回 Chat tab。
-4. 每份文件右側垃圾桶圖示，刪除前 confirm。刪除後 refresh graph + docs。
-5. 右上角 Reset Graph 按鈕，需二次確認，清空整個知識庫。
-```
+- [ ] 跑過 backend 測試 `cd backend && uv run pytest -v` 全綠（4 個測試）
+- [ ] 上傳 PDF 後 Graph 出現多色節點
+- [ ] 點節點能看到「相連邊金色 + 一跳鄰居正常 + 其他節點變暗」
+- [ ] Chat 答案中的實體能點擊反查到 Graph
+- [ ] 對照表都填完
 
-### 9-2. 最終驗證清單
-在瀏覽器 http://localhost:3000 做完整測試：
-
-**上傳流程**：
-- [ ] 點 Upload → 選檔案 → 看到 processing spinner
-- [ ] spinner 消失，文件出現在列表
-- [ ] 右邊 graph 自動刷新，出現新節點
-
-**問答 + 高亮**：
-- [ ] GraphRAG 模式下問問題
-- [ ] 回答出現後，右邊 graph 自動聚焦 + glow 對應節點
-- [ ] 相關 link 也高亮
-
-**節點 grounding**：
-- [ ] 點一個發光節點 → 左邊自動切到 Data Index tab
-- [ ] 看到節點名、group badge、aliases
-- [ ] 看到原文片段卡片 + salience 進度條
-- [ ] 點「Chat about this Concept」→ 自動切回 Chat tab + 填入問題
-
-**刪除 + Reset**：
-- [ ] 點文件旁邊垃圾桶 → confirm → 文件消失 + graph 更新
-- [ ] 點 Reset Graph → confirm → 全清
-
-**雙模式**：
-- [ ] 切到 Vector Only → 問問題 → 沒有 highlight
-- [ ] 切回 GraphRAG → 問同樣問題 → 有 highlight
-- [ ] 刷新頁面 → toggle 記住狀態
-
-### 9-3. 最後一次 Commit
-```bash
-git add .
-gmsg
-git commit -m "$(gmsg)"
-git push
-```
+🎉 **Stage 3 完成。你看完了 LangChain 怎麼把 Stage 1+2 的精神自動化。**
 
 ---
 
-## Phase 10｜完成！最終確認
+# 三階段對照與選擇指南
 
-### 10-1. 用 Gemini CLI 做 code review
-```bash
-git diff main~3..HEAD | gemini -p "你是資深 code reviewer。
-審查以下 diff，用繁體中文列出：
-1. 最嚴重的 3 個問題
-2. 做得好的 3 個地方
-3. 一句話總評"
-```
+完成所有 stages 後，這張表會幫你選對工具：
 
-### 10-2. 用 Gemini CLI 產 README
-```bash
-cat backend/app/main.py frontend/app/page.tsx | gemini -p "根據這兩個檔案，
-產生一份繁體中文 README.md，包含：
-1. 專案簡介
-2. 技術棧
-3. Quick Start（backend + frontend）
-4. API 列表
-5. 螢幕截圖佔位符"
-```
-
-### 10-3. 檢查專案結構
-最終目錄應該長這樣：
-```
-Normal-RAG2Graph-Project/
-├── .agents/
-│   ├── rules.md
-│   └── skills/
-│       ├── rag-pipeline.md
-│       ├── fastapi-uv-setup.md
-│       ├── graph-extraction.md
-│       └── force-graph-ui.md
-├── .gitignore
-├── spec/
-│   ├── spec.md
-│   └── PRD.md
-├── backend/
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── db.py
-│   │   └── rag_engine.py
-│   ├── pyproject.toml
-│   ├── chroma_db/        ← .gitignore
-│   ├── graph.db          ← .gitignore
-│   └── raw/              ← .gitignore
-├── frontend/
-│   ├── app/
-│   │   ├── page.tsx
-│   │   ├── layout.tsx
-│   │   └── globals.css
-│   ├── components/
-│   │   └── GraphView.tsx
-│   ├── package.json
-│   └── node_modules/     ← .gitignore
-├── docs/
-│   ├── ui-design-v1.png
-│   └── ui-design-v2-graphrag.png
-├── doc/
-│   ├── plan.md
-│   └── walkthrough.md
-└── README.md
-```
-
----
-
-## 時間估算
-
-| Phase | 里程碑 | 工具 | 時間 |
-|---|---|---|---|
-| 0 | 環境準備 | Terminal | 5 min |
-| 1 | M0: UI 設計 | AI Studio | 15 min |
-| 2 | M1: 寫 Spec | Antigravity | 10 min |
-| 3 | M2: RAG 後端 | Antigravity | 20 min |
-| 4 | M3: 前端實作 | Antigravity | 20 min |
-| 5 | M4: Git Commit | Gemini CLI | 5 min |
-| 6 | M5a: GraphRAG UI 設計 | AI Studio | 10 min |
-| 7 | M5b: GraphRAG 後端 | Antigravity | 25 min |
-| 8 | M6: 雙模式 + Graph UI | Antigravity | 20 min |
-| 9 | M7: 反查高亮 | Antigravity | 15 min |
-| 10 | 收尾 | Gemini CLI | 5 min |
-| | **總計** | | **~2.5 hr** |
-
----
-
-## 如果卡住了
-
-| 症狀 | 解法 |
+| 你的情境 | 用哪個 stage 的方案 |
 |---|---|
-| Antigravity 沒讀到 rules | 確認 `.agents/rules.md` 路徑正確，重新開專案 |
-| uv sync 失敗 | `uv cache clean` 後重試 |
-| Chroma 錯誤 | `rm -rf backend/chroma_db` 重新上傳 |
-| 前端 CORS 錯 | 確認 backend CORS 設了 `allow_origins=["*"]` |
-| ForceGraph 白畫面 | 確認 `dynamic import` + `ssr: false` |
-| entity 沒萃取到 | 檢查 `GOOGLE_API_KEY` 是否有效，看 backend log |
-| Gemini CLI 沒反應 | `gemini --version` 確認安裝，檢查 API key |
-| graph.db 表是空的 | 確認 `PRAGMA foreign_keys = ON` 在 get_db() 裡 |
+| 文件多但更新慢、查詢需求標準化 | **Stage 1** 純 RAG 夠了，最便宜 |
+| 文件累積成長、要維護論點演化、需要 contradictions 標記 | **Stage 2** LLM Wiki 路線 |
+| 要可重現的結構化 graph、團隊協作、要視覺化 entity 關係 | **Stage 3** Semantic GraphRAG |
+| 要兼顧累積與自動化（生產級） | Stage 2 + 3 混合：Wiki 當 source of truth、定期跑 Stage 3 自動圖譜萃取 |
+
+---
+
+# 時間估算
+
+| 階段 | 估時 | 備註 |
+|---|---|---|
+| Phase 0 環境準備 | 5 min | 一次性 |
+| Stage 1（M0–M4） | 70–90 min | 學生會卡在 RAG 細節 |
+| Stage 2（wiki-project） | 50–70 min | 卡在「跟 Antigravity 討論 schema」的耐心 |
+| Stage 3（feature 分支對照） | 50–70 min | 多花在「讀懂 + 跑對照實驗」 |
+| 全部 | **3–4 小時** | 中間可以分天進行 |
+
+---
+
+# 如果卡住了
+
+| 症狀 | 排查 |
+|---|---|
+| `uv run` 報 module not found | 在 `backend/` 目錄執行；先 `uv sync` |
+| 上傳後沒索引 | `cd backend && uv run pytest` 看後端是不是炸；確認 `GOOGLE_API_KEY` 有設 |
+| 前端打 API 失敗 | 看瀏覽器 Network → CORS 是否擋住；後端要在 8000 port 跑 |
+| Antigravity 沒讀到 rules.md | 在 Agent 面板輸入「重新讀取 .agents/rules.md」 |
+| Gemini CLI `/sync` 找不到 | 檢查 `~/.gemini/` 是否裝了 antigravity-collaboration skill |
+| Stage 2 Antigravity 不知道怎麼開始 | 重新貼起手式 prompt（README 裡那段），強調「先讀 llm-wiki.md 再討論」 |
+| Stage 3 切分支後 backend 起不來 | 兩分支依賴不同：`cd backend && uv sync` 重建 |
+
+---
+
+> **🎓 完成 3 個 stages 後**：你不只會用 RAG，你看得出何時該用、何時不該用。這是這份教學的最終目標。

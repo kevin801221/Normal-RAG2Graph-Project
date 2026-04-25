@@ -8,10 +8,14 @@ backend/.venv/
 node_modules/
 .next/
 
-# Data
-backend/chroma_db/
-backend/graph.db
+# Data（修正：實際路徑是 local_chromadb/ 與 local_graph.db）
+backend/local_chromadb/
+backend/local_graph.db
+backend/temp_uploads/
 backend/raw/
+
+# Build artifacts
+frontend/tsconfig.tsbuildinfo
 
 # Environment
 .env
@@ -23,6 +27,3 @@ backend/raw/
 # IDE
 .idea/
 .vscode/
-
-# uv
-uv.lock
